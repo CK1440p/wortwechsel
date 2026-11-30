@@ -1,0 +1,15 @@
+/* Englisch: reading texts with paragraphs, longer writing box, hero colours. Body class subject-en is set in app.js. */
+.en-focus{background:linear-gradient(125deg,#1d2a5c,#3b4fb8 52%,#d0495c)}
+.en-art path{fill:none}
+.en-art .en-b1>path:first-of-type{fill:#ffffff40;stroke:#fff;stroke-width:2}
+.en-art .en-b2>path:first-of-type{fill:#ffd18f;stroke:none}
+.en-art .en-line{stroke:#fff;stroke-width:5;stroke-linecap:round}
+.en-art .en-b2 .en-line{stroke:#1d2a5c}
+
+/* Reading texts, organigrams and task prompts keep their line breaks. */
+.subject-en .m-lead,.subject-en .m-part-ask,.subject-en .m-compare .qa-answer p{white-space:pre-line}
+.subject-en .m-lead{max-width:72ch}
+.subject-en .m-compare .qa-answer p{line-height:1.6}
+/* The writing task needs room for about 250 words. */
+.subject-en textarea.m-text{min-height:320px;font-size:15px;line-height:1.6;resize:vertical}
+.subject-en .m-field-label{line-height:1.5}
