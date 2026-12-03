@@ -10,7 +10,7 @@
   <meta name="format-detection" content="telephone=no">
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="theme-color" content="#0d0d0d" id="theme-color">
-  <meta name="description" content="Vokabeln, Dialoge, Fragenkataloge, Mathe, Rechnungswesen, BWP und Englisch lernen und Tests simulieren.">
+  <meta name="description" content="Vokabeln, Dialoge, Fragenkataloge, Mathe, Rechnungswesen, BWP, Englisch und Informatik lernen und Tests simulieren.">
   <title>Wortwechsel · Dein Lerntrainer</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <script src="theme.js"></script>
@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="select.css">
   <link rel="stylesheet" href="bwp.css">
   <link rel="stylesheet" href="en.css">
+  <link rel="stylesheet" href="info.css">
   <link rel="stylesheet" href="hover.css">
   <link rel="stylesheet" href="mobile.css">
   <script src="core.js" defer></script>
@@ -37,6 +38,8 @@
   <script src="bwp.js" defer></script>
   <script src="encore.js" defer></script>
   <script src="en.js" defer></script>
+  <script src="infocore.js" defer></script>
+  <script src="info.js" defer></script>
   <script src="trainer.js" defer></script>
   <script src="drill.js" defer></script>
   <script src="app.js" defer></script>
@@ -94,6 +97,12 @@
           <button class="nav-item" id="nav-en-mix" data-action="m-mix" data-short="Üben"><span data-icon="spark"></span>Gemischt üben</button>
           <button class="nav-item" id="nav-en-test" data-action="m-test" data-short="Test"><span data-icon="clock"></span>Test simulieren</button>
           <button class="nav-item" id="nav-en-formulas" data-action="m-formulas" data-short="Lernzettel"><span data-icon="book"></span>Lernzettel</button>
+        </div>
+        <div class="nav-group" id="nav-info" hidden>
+          <button class="nav-item" data-view="info" data-action="m-home" data-short="Übersicht"><span data-icon="grid"></span>Übersicht</button>
+          <button class="nav-item" id="nav-info-mix" data-action="m-mix" data-short="Üben"><span data-icon="spark"></span>Gemischt üben</button>
+          <button class="nav-item" id="nav-info-test" data-action="m-test" data-short="Test"><span data-icon="clock"></span>Test simulieren</button>
+          <button class="nav-item" id="nav-info-formulas" data-action="m-formulas" data-short="Lernzettel"><span data-icon="book"></span>Lernzettel</button>
         </div>
       </nav>
       <div class="sidebar-bottom">
