@@ -82,7 +82,8 @@
     return `<span class="m">${seq()}</span>`;
   }
   // Text with $formulas$ and **bold**.
-  const rich = text => String(text ?? '').split('$').map((part, i) => i % 2 ? texHtml(part) : escHtml(part).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')).join('');
+  // `code` in backticks is set in monospace (used by Informatik).
+  const rich = text => String(text ?? '').split('$').map((part, i) => i % 2 ? texHtml(part) : escHtml(part).replace(/`([^`]+)`/g, '<code class="m-ic">$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')).join('');
 
   // ---- Polynomials (coefficients ascending) ----
   const polyVal = (c, x) => c.reduceRight((sum, a) => sum * x + a, 0);
@@ -1033,6 +1034,8 @@
     const ok = right === total && !extra;
     return { ok, score: Math.max(0, (right - extra) / total), lines, effectOk, msgs: ok ? [] : [...new Set(msgs)] };
   }
+  // Extra answer types (e.g. the code editor of Informatik) register here: { check(answer, response) }. UI parts live in math.js via M.types too.
+  const types = {}, ext = {};
   function check(task, response) {
     const a = task.answer;
     if (a.type === 'fields') {
@@ -1062,6 +1065,7 @@
     if (a.type === 'sketch') return gradeSketch(a, response || []);
     if (a.type === 'booking') return checkBooking(a, response || {});
     if (a.type === 'selfcheck') { const n = response?.ticks ?? null; if (n === null) return { empty: true, ok: false, score: 0, msgs: [] }; return { ok: n === a.checklist.length, score: n / a.checklist.length, msgs: [] }; }
+    if (types[a.type]) return types[a.type].check(a, response);
     throw new Error(`Unbekannter Aufgabentyp ${a.type}`);
   }
 
@@ -1202,5 +1206,5 @@
   }
 
   const kit = { field, select, fields, mc, unique, makeRng, round, fmt, close, repeat };
-  return { engine, kit, emptyProgress, checkBooking, TOPIC_IDS, GENS, rich, texHtml, escHtml, makeRng, round, fmt, par, parseNumber, polyVal, polyDer, polyFromRoots, polyTex, signRoots, localExtrema, minMax, niceRange, hermite, waveCurve, shape, knotShape, spec, genById, makeTask, check, checkField, gradeSketch, emptyProgress, validateProgress, stageFor, levelOf, applyResult, stats, planMix, pickGen, buildTest };
+  return { types, ext, engine, kit, emptyProgress, checkBooking, TOPIC_IDS, GENS, rich, texHtml, escHtml, makeRng, round, fmt, par, parseNumber, polyVal, polyDer, polyFromRoots, polyTex, signRoots, localExtrema, minMax, niceRange, hermite, waveCurve, shape, knotShape, spec, genById, makeTask, check, checkField, gradeSketch, emptyProgress, validateProgress, stageFor, levelOf, applyResult, stats, planMix, pickGen, buildTest };
 });

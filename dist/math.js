@@ -102,6 +102,7 @@
   // A solution step can be a booking (Soll / Haben with amounts) or a table instead of text.
   function stepHtml(s) {
     if (s.table) return tableHtml(s.table);
+    if (s.code && M.ext.snippet) return M.ext.snippet(s);
     if (!s.booking) return '';
     const b = s.booking, line = x => `<div class="m-bk-line"><span>${M.escHtml(x.label)}</span>${b.noAmounts ? '' : `<b>${euro(x.amt)}</b>`}</div>`;
     return `<div class="m-bk"><div class="m-bk-side">${b.soll.map(line).join('')}</div><div class="m-bk-slash" aria-hidden="true">/</div><div class="m-bk-side">${b.haben.map(line).join('')}</div>${b.effect ? `<div class="m-bk-effect">Eigenkapital: <b>${b.effect}</b> ${EFFECTS.find(e => e[0] === b.effect)[1]}</div>` : ''}</div>`;
@@ -216,6 +217,7 @@
     // ---- Interactive answers ----
     function answerHtml(t, pid) {
       const a = t.answer;
+      if (M.types[a.type]?.html) return M.types[a.type].html(t, pid);
       const fieldHtml = f => {
         const id = `m-${pid}-${f.key}`;
         if (f.type === 'sel') return `<div class="m-field" data-key="${f.key}"><label class="m-field-label" for="${id}">${rich(f.label)}</label><div class="m-input m-select"><select id="${id}"><option value="">Wählen …</option>${f.options.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join('')}</select></div><p class="m-field-msg"></p></div>`;
@@ -240,6 +242,7 @@
     function mount(root, t, pid, onChange = () => {}) {
       const a = t.answer, host = root.querySelector(`[data-answer="${pid}"]`), plotWrap = i => root.querySelector(`[data-plots="${pid}"] [data-plot="${i}"]`);
       const base = { read: () => null, show() {}, lock() {}, final() {}, hint() {} };
+      if (M.types[a.type]?.mount) return M.types[a.type].mount(host, a, pid, onChange, base, { toast, icon });
       const mark = (el, cls) => { el?.classList.remove('ok', 'bad'); if (cls) el?.classList.add(cls); };
       if (a.type === 'fields') {
         const input = f => host.querySelector(`[data-key="${f.key}"] ${f.type === 'sel' ? 'select' : 'input'}`);
@@ -431,7 +434,7 @@
     const interactive = t => ['pick', 'tangent', 'zones', 'sketch'].includes(t.answer.type);
     const plotsHtml = (t, pid) => `<div data-plots="${pid}">${(t.plots || []).map((s, i) => `<div class="m-plot-wrap" data-plot="${i}">${plotSvg(s)}</div>`).join('')}</div>`;
     function taskBody(t, pid) {
-      const ask = `<h1 class="m-ask">${rich(t.ask)}</h1>`, lead = t.lead ? `<p class="m-lead">${rich(t.lead)}</p>` : '';
+      const ask = `<h1 class="m-ask">${rich(t.ask)}</h1>`, lead = `${t.lead ? `<p class="m-lead">${rich(t.lead)}</p>` : ''}${t.snippet && M.ext.snippet ? M.ext.snippet(t.snippet) : ''}`;
       return interactive(t) ? `${lead}${tableHtml(t.table)}${ask}${plotsHtml(t, pid)}<div data-answer="${pid}">${answerHtml(t, pid)}</div>` : `${lead}${tableHtml(t.table)}${plotsHtml(t, pid)}${ask}<div data-answer="${pid}">${answerHtml(t, pid)}</div>`;
     }
     function drawTask() {
@@ -462,7 +465,7 @@
       live.show(res);
       if (res.ok) return finish(res, round.tries === 0 && round.hints === 0 ? 1 : 0.5);
       round.tries++;
-      if (type === 'choice' || round.tries >= 2) return finish(res, 0);
+      if (type === 'choice' || round.tries >= (M.types[type]?.tries || 2)) return finish(res, 0);
       verdict('bad', 'Noch nicht ganz.', [...(res.msgs || []), 'Ein Versuch noch, oder hol dir einen Tipp.']);
       $('#m-actions').innerHTML = taskActions('Nochmal prüfen');
     }
@@ -480,7 +483,7 @@
       if (bar) { bar.classList.remove('hit', 'miss'); void bar.offsetWidth; const fill = bar.querySelector('.mini-progress>span'); if (fill) fill.style.width = `${Math.min(100, (round.i + 1) / round.plan.length * 100)}%`; const n = bar.querySelector('div:first-child span'); if (n) n.textContent = `${round.right} richtig`; if (got >= 1) bar.classList.add('hit'); else if (got === 0 && !gaveUp) bar.classList.add('miss'); }
       if (got < 1 && round.extra < 3 && !round.item.retry && round.task.answer.type !== 'selfcheck') { round.extra++; round.plan.splice(Math.min(round.i + 3, round.plan.length), 0, { topic: t.topic, gen: t.gen, retry: true, stage: Math.max(1, t.stage - (got > 0 ? 0 : 1)) }); }
       // The booking widget already shows the right booking, so it is not repeated in the solution.
-      const steps = (t.solution || []).filter(x => !(x?.booking && t.answer.type === 'booking')), take = t.takeaway;
+      const steps = (t.solution || []).filter(x => !(x?.booking && t.answer.type === 'booking') && !(x?.code && t.answer.type === 'code')), take = t.takeaway;
       if (got >= 1) verdict('ok', ['Richtig.', 'Genau so.', 'Stimmt.'][Math.floor(Math.random() * 3)], res.msgs?.filter(() => false));
       else if (got > 0) verdict('ok', t.answer.type === 'selfcheck' ? 'Fast vollständig.' : 'Richtig, mit Hilfe.');
       else if (gaveUp) verdict('info', 'Hier ist die Lösung. Die Aufgabe kommt gleich mit neuen Zahlen wieder.');
@@ -515,7 +518,7 @@
     }
     const allParts = () => exam.data.tasks.flatMap(t => t.parts);
     const clockText = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-    const partHtml = p => `<section class="m-part" data-part-box="${p.id}"><div class="m-part-head"><span class="m-part-label">${p.label})</span><div class="m-part-ask">${rich(p.ask)}</div><span class="qa-points">${p.points} P.</span></div>${tableHtml(p.table)}${plotsHtml(p, p.id)}<div data-answer="${p.id}">${answerHtml(p, p.id)}</div><div class="m-part-result" data-result="${p.id}"></div></section>`;
+    const partHtml = p => `<section class="m-part" data-part-box="${p.id}"><div class="m-part-head"><span class="m-part-label">${p.label})</span><div class="m-part-ask">${rich(p.ask)}</div><span class="qa-points">${p.points} P.</span></div>${p.snippet && M.ext.snippet ? M.ext.snippet(p.snippet) : ''}${tableHtml(p.table)}${plotsHtml(p, p.id)}<div data-answer="${p.id}">${answerHtml(p, p.id)}</div><div class="m-part-result" data-result="${p.id}"></div></section>`;
     function startExam(size) {
       leave();
       exam = { data: E.buildTest(Math.floor(Math.random() * 2 ** 31), size, { focus: focusOn }), phase: 'write', started: Date.now(), seconds: 0, awarded: {}, results: {} };
