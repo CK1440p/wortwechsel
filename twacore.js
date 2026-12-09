@@ -241,15 +241,15 @@
       hints: [`Schlüsselwort wiederholen: ${rep}`, `Erster Buchstabe: ${w[0]} + ${A.indexOf(rep[0])} = ${enc[0]}`], solution: [`${[...w].map((c, i) => `${c}+${A.indexOf(rep[i])}=${enc[i]}`).join(', ')}`, `→ **${enc}**`], takeaway: 'Gleiche Buchstaben werden verschieden verschlüsselt: Die einfache Häufigkeitsanalyse funktioniert nicht mehr.' };
   });
   const SYM_FACTS = [
-    ['Wie viele sinnvolle Schlüssel hat das Cäsar-Verfahren?', '25', ['26', '24', '100']],
-    ['Wie heißt der heutige Standard für synchrone Verschlüsselung?', 'AES', ['RSA', 'SHA-256', 'Base64']],
-    ['Welche Schlüssellängen hat AES?', '128, 192 oder 256 Bit', ['8, 16 oder 32 Bit', '25 Stellen', '64 Hex-Zeichen']],
-    ['Wo steckt AES zum Beispiel drin?', 'im WLAN (WPA2/WPA3) und in HTTPS', ['im QR-Code', 'in der Morse-Tabelle', 'im Barcode']],
-    ['Was ist der größte Nachteil der synchronen Verschlüsselung?', 'Der Schlüssel muss sicher zum Empfänger kommen.', ['Sie ist sehr langsam.', 'Man braucht zwei Schlüssel pro Person.', 'Sie ist nur für Bilder geeignet.']],
-    ['Wie nennt man das Durchprobieren aller Schlüssel?', 'Brute Force', ['Häufigkeitsanalyse', 'Steganographie', 'Salt']],
-    ['Wie viel Prozent eines deutschen Textes sind ungefähr der Buchstabe E?', 'etwa 17 %', ['etwa 4 %', 'etwa 40 %', 'etwa 1 %']],
+    ['Wie viele sinnvolle Schlüssel hat das Cäsar-Verfahren?', '25', ['26', '24', '100'], 'Das Alphabet hat 26 Buchstaben, also gibt es die Verschiebungen 0 bis 25. **Verschiebung 0** ändert nichts (Geheimtext = Klartext), und **26** ist wieder dasselbe wie 0. Sinnvoll sind nur **1 bis 25**, also 25 Schlüssel. Darum ist Cäsar per Brute Force sofort geknackt.'],
+    ['Wie heißt der heutige Standard für synchrone Verschlüsselung?', 'AES', ['RSA', 'SHA-256', 'Base64'], 'AES (Advanced Encryption Standard) ist synchron. RSA ist asynchron, SHA-256 eine Hash-Funktion, Base64 nur eine Codierung.'],
+    ['Welche Schlüssellängen hat AES?', '128, 192 oder 256 Bit', ['8, 16 oder 32 Bit', '25 Stellen', '64 Hex-Zeichen'], 'Schon 128 Bit ergeben etwa 3,4 · 10³⁸ mögliche Schlüssel, zu viele zum Durchprobieren.'],
+    ['Wo steckt AES zum Beispiel drin?', 'im WLAN (WPA2/WPA3) und in HTTPS', ['im QR-Code', 'in der Morse-Tabelle', 'im Barcode'], 'Auch in Messengern und verschlüsselten Festplatten. QR-Code, Morse und Barcode sind nur Codierungen.'],
+    ['Was ist der größte Nachteil der synchronen Verschlüsselung?', 'Der Schlüssel muss sicher zum Empfänger kommen.', ['Sie ist sehr langsam.', 'Man braucht zwei Schlüssel pro Person.', 'Sie ist nur für Bilder geeignet.'], 'Beide brauchen denselben geheimen Schlüssel. Wer ihn bei der Übergabe abfängt, kann alles lesen. Synchron ist dafür **schnell**.'],
+    ['Wie nennt man das Durchprobieren aller Schlüssel?', 'Brute Force', ['Häufigkeitsanalyse', 'Steganographie', 'Salt'], 'Brute Force = rohe Gewalt: alle Schlüssel der Reihe nach probieren. Bei Cäsar sind das nur 25.'],
+    ['Wie viel Prozent eines deutschen Textes sind ungefähr der Buchstabe E?', 'etwa 17 %', ['etwa 4 %', 'etwa 40 %', 'etwa 1 %'], 'E 17,4 %, dann N 9,8 %, I 7,6 %. Etwa 40 % sind alle Selbstlaute zusammen.'],
   ];
-  gen('s-facts', 'sym', 'Wissen: synchron', 1, 2, 10, r => { const [q, right, wrong] = r.pick(SYM_FACTS); return { kicker: 'Synchron', ask: q, answer: mc(r, right, wrong), solution: [`**${right}**`] }; });
+  gen('s-facts', 'sym', 'Wissen: synchron', 1, 2, 10, r => { const [q, right, wrong, why] = r.pick(SYM_FACTS); return { kicker: 'Synchron', ask: q, answer: mc(r, right, wrong), solution: [`**${right}**`, why] }; });
   const SYM_EX = [
     ['Warum ist das Cäsar-Verfahren mit dem Computer in Sekundenbruchteilen zu knacken? Nenne die entscheidende Zahl.', 'Es gibt nur 25 mögliche Schlüssel (Verschiebung 1 bis 25). Ein Computer probiert alle sofort durch (Brute Force). Außerdem verrät die Buchstabenhäufigkeit den Schlüssel.', ['nur 25 Schlüssel', 'Brute Force: alle durchprobieren', 'Häufigkeitsanalyse erwähnt']],
     ['Beschreibe, wie du einen Cäsar-Geheimtext ohne Schlüssel knacken kannst.', 'Häufigkeitsanalyse: den häufigsten Buchstaben im Geheimtext suchen, annehmen, dass er für E steht, die Verschiebung von E dorthin zählen und mit einem Textstück prüfen. Oder Brute Force: alle 25 Verschiebungen durchprobieren, bis ein lesbarer Text herauskommt.', ['häufigster Buchstabe = E', 'Verschiebung ausrechnen und prüfen', 'Brute Force als zweiter Weg']],
