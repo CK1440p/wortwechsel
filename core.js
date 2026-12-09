@@ -317,6 +317,7 @@
     if (base?.bwp || other?.bwp) out.bwp = mergeMath(base?.bwp, other?.bwp);
     if (base?.en || other?.en) out.en = mergeMath(base?.en, other?.en);
     if (base?.info || other?.info) out.info = mergeMath(base?.info, other?.info);
+    if (base?.twa || other?.twa) out.twa = mergeMath(base?.twa, other?.twa);
     if (base?.rwk || other?.rwk) {
       // "Buchungen merken" cards: per card the newer entry wins.
       out.rwk = { ...(other?.rwk || {}) };
