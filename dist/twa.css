@@ -1,0 +1,83 @@
+/* TWA (Kryptologie): hero, answer type "word" with Cäsar strip, labs (wheel, frequency bars, SHA-256), cheat sheet. Body class subject-twa is set in app.js. */
+.twa-focus{background:linear-gradient(125deg,#0f2f2c,#13806f 55%,#e0a526)}
+.twa-art .twa-ring{fill:#ffffff1f;stroke:#fff;stroke-width:2.5}
+.twa-art .twa-in circle{fill:#ffffff30;stroke:#fff;stroke-width:2}
+.twa-art text{fill:#fff;font:700 11px 'DM Sans',system-ui,sans-serif;text-anchor:middle}
+.twa-art .twa-tile rect{fill:#fff}
+.twa-art .twa-tile text{fill:#0f2f2c;font-size:13px}
+.twa-art .twa-key{fill:none;stroke:#ffd27a;stroke-width:4;stroke-linecap:round}
+
+/* Leads keep their line breaks (Klartext / Geheimtext on two lines). */
+.subject-twa .m-lead,.subject-twa .m-part-ask{white-space:pre-line}
+.subject-twa .m-compare .qa-answer p{line-height:1.6}
+
+/* Typed answers: cipher text needs the whole width and a monospace font. */
+.m-field.tw-word{grid-template-columns:1fr;gap:6px}
+.m-field.tw-word.tw-num{grid-template-columns:minmax(0,1fr) minmax(120px,160px)}
+.tw-word input{font:700 18px/1.2 ui-monospace,'SF Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.tw-word.tw-num input{letter-spacing:0;text-transform:none;font-family:'DM Sans',system-ui,sans-serif}
+.tw-word input::placeholder{letter-spacing:0;text-transform:none;font-weight:500;color:var(--muted)}
+
+/* Cäsar strip: two alphabets, the lower one shifted. */
+.tw-help{margin-top:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.tw-help summary{padding:11px 14px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--muted)}
+.tw-help[open] summary{border-bottom:1px solid var(--border)}
+.tw-help-body{padding:12px 14px}
+.tw-step{display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px}
+.tw-step .qa-filter-chip{min-width:40px;justify-content:center;font-size:17px;font-weight:700}
+.tw-step b{font-size:17px;font-variant-numeric:tabular-nums}
+.tw-strip{display:grid;gap:10px;margin-top:10px}
+.tw-strip-row{display:flex;align-items:center;gap:2px}
+.tw-strip-row i{flex:1;display:grid;place-items:center;min-width:0;max-width:26px;height:26px;border-radius:5px;background:var(--surface-raised);font:700 13px ui-monospace,Consolas,monospace;font-style:normal;color:var(--text)}
+.tw-strip-enc i{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
+.tw-strip-row+.tw-strip-row{margin-top:3px}
+.tw-strip-label{width:50px;flex:none;font-size:11.5px;font-weight:600;color:var(--muted)}
+.tw-note{margin:10px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
+
+/* Labs */
+.tw-lab-grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:center}
+.tw-wheel{display:block;width:100%;max-width:300px;margin:0 auto}
+.tw-w-out{fill:color-mix(in srgb,var(--accent) 10%,var(--surface));stroke:var(--border)}
+.tw-w-mid{fill:var(--surface);stroke:var(--border)}
+.tw-w-in{fill:var(--surface-raised);stroke:var(--border)}
+.tw-w-c,.tw-w-p{font:700 13px ui-monospace,Consolas,monospace;text-anchor:middle;dominant-baseline:central}
+.tw-w-c{fill:var(--accent)}
+.tw-w-p{fill:var(--text)}
+.tw-w-turn{transform-origin:130px 130px;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.tw-w-mark{fill:var(--accent)}
+.tw-w-k{font:800 30px 'DM Sans',system-ui,sans-serif;text-anchor:middle;fill:var(--text)}
+.tw-w-kl{font:600 10px 'DM Sans',system-ui,sans-serif;text-anchor:middle;fill:var(--muted)}
+.tw-wheel-box .tw-step{margin-top:10px}
+.tw-range{flex:1;max-width:180px;accent-color:var(--accent)}
+.tw-io .m-input input{font:700 17px ui-monospace,Consolas,monospace;letter-spacing:.06em}
+.tw-out-label{margin-top:14px;font-size:15px;font-weight:600}
+.tw-out{margin-top:6px;padding:12px 14px;min-height:48px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));font:700 18px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.06em;color:var(--accent);word-break:break-word}
+.tw-lab-h{margin:26px 0 4px;font-size:17px}
+.tw-area{align-items:stretch;padding:10px 12px}
+.tw-area textarea{flex:1;border:0;outline:0;resize:vertical;background:transparent;color:var(--text);font:600 15px/1.5 ui-monospace,Consolas,monospace}
+.tw-bars{display:grid;grid-template-columns:repeat(26,minmax(0,1fr));gap:3px;height:150px;margin-top:14px;align-items:end}
+.tw-bar{display:grid;grid-template-rows:1fr auto auto;height:100%;text-align:center}
+.tw-bar span{align-self:end;display:block;min-height:2px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--text) 22%,transparent);transition:height .3s}
+.tw-bar.top span{background:var(--accent)}
+.tw-bar b{font:700 11px ui-monospace,Consolas,monospace;margin-top:3px}
+.tw-bar small{font-size:9.5px;color:var(--muted);min-height:12px}
+.tw-guess{margin:12px 0 0;font-size:14.5px;line-height:1.6}
+.tw-dec{font:700 14px ui-monospace,Consolas,monospace;letter-spacing:.04em;color:var(--accent);word-break:break-word}
+.tw-hash-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tw-hash-col{display:grid;gap:8px}
+.tw-hash{display:block;padding:10px 12px;border-radius:12px;background:var(--surface-raised);font:600 13px/1.55 ui-monospace,Consolas,monospace;word-break:break-all;color:var(--muted)}
+.tw-hash i{font-style:normal}
+.tw-hash i.d{color:var(--accent);font-weight:800}
+
+/* Cheat sheet */
+.tw-sheet{padding:16px;border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+.tw-table{width:100%;border-collapse:collapse;font-size:15px}
+.tw-table th{text-align:left;font-size:12.5px;font-weight:700;color:var(--muted);padding:0 10px 8px}
+.tw-table td{padding:10px;border-top:1px solid var(--border)}
+
+@media (max-width:720px){
+  .tw-lab-grid,.tw-hash-grid{grid-template-columns:1fr}
+  .m-field.tw-word.tw-num{grid-template-columns:1fr}
+  .tw-bars{height:120px;gap:2px}
+  .tw-bar small{display:none}
+}
