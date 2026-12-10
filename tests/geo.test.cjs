@@ -60,8 +60,12 @@ test('geo: the 28 test questions are word for word the sheet and add up to 80 po
   assert.equal(G.QBY[1].q, 'Skizziere die Maslowsche Bedürfnispyramide');
   assert.equal(G.QBY[20].q, 'Welche Möglichkeit hat ein Staat, Preise zu beeinflussen?');
   assert.equal(G.QBY[28].q, 'Nenne 2 Kritikpunkte am BIP');
-  for (const n of [24, 25, 26, 27, 28]) assert.equal(G.QBY[n].missing, true, `question ${n} is flagged until the book pages are checked`);
-  for (const q of G.Q.filter(x => !x.missing)) assert.ok(q.page >= 8 && q.page <= 46, `question ${q.n} page`);
+  for (const q of G.Q) { assert.ok(!q.missing, `question ${q.n} is checked against the book`); assert.ok(q.page >= 8 && q.page <= 59, `question ${q.n} page`); }
+  assert.match(G.QBY[24].model, /Inlandsprinzip/); assert.match(G.QBY[24].model, /Inländerprinzip/);
+  const crit = { answer: G.QBY[28].answer() };
+  assert.equal(M.check(crit, { l0: 'sagt nichts über die Infrastruktur aus', l1: 'wie gesund oder krank die Bevölkerung ist' }).ok, true, 'Lernzettel answers count');
+  assert.equal(M.check(crit, { l0: 'Schwarzarbeit (Pfusch)', l1: 'Umweltschäden erhöhen das BIP' }).ok, true);
+  assert.equal(M.check(crit, { l0: 'Pfusch', l1: 'Schwarzmarkt' }).ok, false, 'both are Schattenwirtschaft');
 });
 test('geo: typed lists accept any order, typos and book synonyms, and name typical mistakes', () => {
   const sa = n => { const q = G.QBY[n]; return { answer: q.answer() }; };
@@ -129,7 +133,7 @@ test('Geo is its own subject with seven topics, labs and the question catalogue'
   assert.equal(a.document.body.classList.contains('subject-geo'), true);
   assert.equal(a.document.querySelectorAll('.m-topic-grid .set-card').length, 7);
   for (const s of ['Wirtschaften', 'Boden, Arbeit, Bildung', 'Markt', 'Preis', 'Kreislauf und BIP']) assert.match(a.text(), new RegExp(s));
-  a.click('[data-action="m-formulas"]'); assert.equal(a.document.querySelectorAll('.geo-q').length, 28); assert.match(a.text(), /80 Punkte/); assert.equal(a.document.querySelectorAll('.geo-q.missing').length, 5);
+  a.click('[data-action="m-formulas"]'); assert.equal(a.document.querySelectorAll('.geo-q').length, 28); assert.match(a.text(), /80 Punkte/); assert.equal(a.document.querySelectorAll('.geo-q.missing').length, 0);
   a.click('[data-action="m-home"]'); a.click('[data-action="m-topic"][data-topic="basics"]');
   assert.equal(a.document.querySelectorAll('#m-lab .geo-lvl.on').length, 5);
   a.click('#m-lab [data-geo="hide"]'); assert.equal(a.document.querySelectorAll('#m-lab .geo-lvl.on').length, 0);
