@@ -1,8 +1,7 @@
 // Geo (WGV-Test, 4KDA): Grundlagen der Volkswirtschaft, Produktionsfaktoren, Markt und Preis, Wirtschaftskreislauf und BIP.
 // Generators only, no DOM. The 28 test questions are word for word the teacher's list ("Fragen und Punkte, WGV-Test, WS, 4KDA").
-// The model answers quote the textbook (Trauner, "Grundlagen der Volkswirtschaft", pages 8–46). Questions 24–28 (BIP, BNE,
-// Wertschöpfung, nominelles/reales BIP, BIP pro Kopf, Kritik) are on book pages Adam has not sent yet: their answers come from his
-// friend's Lernzettel and are flagged with BOOK_MISSING until the pages are checked.
+// The model answers quote the textbook (Trauner, "Grundlagen der Volkswirtschaft", pages 8–59). Every question has its book page;
+// BOOK_MISSING is kept for a future question without one.
 // Extra answer type "list": typed answers (names, Fachbegriffe) matched in any order with typo tolerance, registered in M.types.
 (function (root, factory) {
   const M = root.WWMath || (typeof require === 'function' ? require('./mathcore.js') : null);
@@ -133,6 +132,24 @@
   const PRICE_ITEMS = [it('Freie Marktpreise', 'freie', 'frei'), it('Staatlich beeinflusste Preise', 'beeinflusst'), it('Staatlich festgesetzte Preise', 'festgesetzt', 'festgelegt')];
   const POLY_ITEMS = [it('Annähernd gleichartige Güter', 'gleichartig', 'homogen'), it('Viele Marktteilnehmer', 'vielemarktteilnehmer', 'viele'), it('Geringe Marktanteile je Teilnehmer', 'marktanteil', 'geringe'), it('Hohe Markttransparenz', 'transparenz'), it('Leichter Marktzugang', 'marktzugang', 'zugang', 'leichter')];
   const STATE_ITEMS = [it('Subventionen (bei privaten Haushalten: Transferzahlungen)', 'subvention', 'transfer'), it('Steuern', 'steuer'), it('Höchstpreise', 'hoechstpreis', 'obergrenze'), it('Mindestpreise', 'mindestpreis', 'untergrenze')];
+  // Kritikpunkte am BIP, Buch S. 54–56. Longest key wins, so „umweltschaed“ beats „umwelt“.
+  const CRITIC_ITEMS = [
+    it('Schäden (Umweltschäden, Unfälle, Spitalsaufenthalte, Rüstung) erhöhen das BIP', 'umweltschaed', 'unfall', 'unfaell', 'spital', 'krankenhaus', 'ruestung', 'militaer', 'katastroph', 'hochwasser', 'schaeden', 'wohlstandsgewinn'),
+    it('Keine Aussage über die Verteilung (Arm und Reich)', 'armundreich', 'arm', 'verteil', 'reichtum', 'ungleich', 'einkommensverteil'),
+    it('Nicht, ob ressourcen- und umweltschonend gewirtschaftet wird', 'ressourc', 'umweltschonend', 'nachhaltig', 'rohstoffverschwend'),
+    it('Nicht, wie alt oder neu die Infrastruktur ist', 'infrastruktur'),
+    it('Nicht, wie sauber die Umwelt ist', 'umwelt', 'sauber', 'leitungswasser', 'trinkwasser'),
+    it('Nicht, wie gesund oder krank die Bevölkerung ist', 'gesund', 'krank', 'gesundheitszustand'),
+    it('Nicht, wie gut die Gesundheitsversorgung ist', 'gesundheitsversorg', 'gesundheitssystem'),
+    it('Nicht, wie hoch die Lebenserwartung ist', 'lebenserwart'),
+    it('Nicht, wie hoch die Alphabetisierungsrate ist', 'alphabetisier', 'bildung', 'lesen'),
+    it('Nicht, ob die Sicherheit gewährleistet ist', 'sicherheit'),
+    it('Unentgeltliche Leistungen (Hausarbeit, Kindererziehung, Pflege, Ehrenamt) fehlen', 'unentgelt', 'hausarbeit', 'haushaltsarbeit', 'kindererzieh', 'pflege', 'ehrenamt', 'vereinstaet', 'gratis'),
+    it('Heimwerkerarbeiten (Do-it-yourself) fehlen', 'heimwerk', 'doityourself', 'selbermach'),
+    it('Schattenwirtschaft (Schwarzarbeit, Schwarzmarkt) fehlt', 'schattenwirt', 'schwarzarbeit', 'pfusch', 'schwarzmarkt'),
+    it('Kein exaktes Maß für die Lebensqualität', 'lebensqualit'),
+    it('Externe Kosten (Umweltschäden, Verschleiß des Bodens) fehlen', 'externekost', 'externkost', 'verschleiss', 'bodenschaetz'),
+  ];
   const CIRCLE_ITEMS = [it('Unternehmen (Betriebe)', 'unternehm', 'betrieb', 'firma'), it('Private Haushalte', 'haushalt'), it('Staat', 'staat'), it('Banken (Kreditinstitute)', 'bank', 'kreditinstitut'), it('Ausland', 'ausland')];
 
   // ================= The 28 test questions (teacher's list, word for word) =================
@@ -196,21 +213,21 @@
       check: ['Substitutionsgüter: einander **ersetzen**', 'Komplementärgüter: **miteinander** gebraucht'] },
     { n: 23, topic: 'gdp', p: 3, q: 'Nenne die Teilnehmer eines Wirtschaftskreislaufes', page: 46, kind: 'list', answer: () => listAny(CIRCLE_ITEMS, 5),
       model: '**Unternehmen (Betriebe)**, **private Haushalte**, **Staat**, **Banken (Kreditinstitute)** und **Ausland**.' },
-    { n: 24, topic: 'gdp', p: 4, q: 'Worin besteht der Unterschied zwischen BIP und BNE?', page: null, kind: 'self', missing: true,
-      model: '**BIP (Bruttoinlandsprodukt)** = Gesamtwert aller Sachgüter und Dienstleistungen für den Endverbrauch, die innerhalb einer Volkswirtschaft in einem bestimmten Zeitabschnitt hergestellt werden (Buch S. 15). Es zählt, was **im Inland** hergestellt wird, egal von wem (Inlandskonzept).\n**BNE (Bruttonationaleinkommen)** = Einkommen, das **Inländer** erzielen, egal ob im In- oder Ausland (Inländerkonzept).\nLernzettel: „BIP misst den Wert aller Güter & Dienstleistungen im Inland und BNE misst, was die Leute verdienen.“',
-      check: ['BIP: Wert aller Güter und Dienstleistungen, die im Inland hergestellt werden', 'BIP: egal, ob In- oder Ausländer sie herstellen', 'BNE: Einkommen, das Inländer verdienen', 'BNE: egal, ob im In- oder Ausland'] },
-    { n: 25, topic: 'gdp', p: 2, q: 'Wie errechnet sich die Wertschöpfung?', page: null, kind: 'self', missing: true,
-      model: '  Verkaufserlös je Produktionsstufe\n− Summe der Vorleistungen\n= **Wertschöpfung je Produktionsstufe**',
+    { n: 24, topic: 'gdp', p: 4, q: 'Worin besteht der Unterschied zwischen BIP und BNE?', page: 47, kind: 'self',
+      model: '**Bruttoinlandsprodukt (BIP):** Das BIP erfasst den Gesamtwert aller Sachgüter und Dienstleistungen, die **innerhalb einer Volkswirtschaft** von In- und Ausländern in einem bestimmten Zeitabschnitt hergestellt wurden.\n→ Bruttoinlandsprodukt = **Inlandsprinzip**\n**Bruttonationaleinkommen (BNE):** Das BNE erfasst den Gesamtwert aller Sachgüter und Dienstleistungen, die in einem bestimmten Zeitabschnitt **von Inländern** (= Personen mit Hauptwohnsitz im Inland) hergestellt wurden.\n→ Bruttonationaleinkommen = **Inländerprinzip**\nBeispiel Österreich: Das BNE ergibt sich, indem man vom BIP die Einkommen abzieht, die von Ausländern in Österreich erzielt werden, und die Einkommen hinzufügt, die von Österreichern erbracht werden, die im Ausland leben.',
+      check: ['BIP: Gesamtwert aller Sachgüter und Dienstleistungen **innerhalb einer Volkswirtschaft**, von In- und Ausländern hergestellt', 'BIP = **Inlandsprinzip**', 'BNE: Gesamtwert, der **von Inländern** (Hauptwohnsitz im Inland) hergestellt wurde', 'BNE = **Inländerprinzip**'],
+      note: 'Der Lernzettel („BNE misst, was die Leute verdienen“) ist zu knapp für 4 Punkte: Schreib die Wörter **Inlandsprinzip** und **Inländerprinzip** dazu.' },
+    { n: 25, topic: 'gdp', p: 2, q: 'Wie errechnet sich die Wertschöpfung?', page: 49, kind: 'self',
+      model: 'Die **Wertschöpfung** ist der Mehrwert bzw. Wertzuwachs, den ein Unternehmen innerhalb seines Produktionsprozesses schafft.\n  Verkaufserlös je Produktionsstufe\n− Summe der Vorleistungen\n= **Wertschöpfung je Produktionsstufe**\n**Vorleistungen** sind von anderen Unternehmen zugekaufte Sachgüter und Dienstleistungen, die im Produktionsprozess verbraucht, umgewandelt oder weiterverarbeitet werden.',
       check: ['Verkaufserlös je Produktionsstufe', 'minus Summe der Vorleistungen'] },
-    { n: 26, topic: 'gdp', p: 2, q: 'Worin besteht der Unterschied zwischen nominellen und realen BIP?', page: null, kind: 'self', missing: true,
-      model: '**Nominelles BIP:** wird mit Preisen des laufenden Jahres bewertet.\n**Reales BIP:** wird mit Preisen eines bestimmten Basisjahres bewertet (die Preissteigerung ist herausgerechnet).',
-      check: ['nominell: Preise des **laufenden** Jahres', 'real: Preise eines bestimmten **Basisjahres**'] },
-    { n: 27, topic: 'gdp', p: 1, q: 'Wie errechnet sich das BIP pro Kopf?', page: null, kind: 'self', missing: true,
+    { n: 26, topic: 'gdp', p: 2, q: 'Worin besteht der Unterschied zwischen nominellen und realen BIP?', page: 52, kind: 'self',
+      model: '**Nominelles BIP:** Das BIP wird mit **Preisen des laufenden Jahres** bewertet. Die BIP-Veränderung stellt zum einen eine höhere Produktion und zum anderen eine Preissteigerung im Zeitablauf dar. Eine Zunahme des Preisniveaus (Inflation) erhöht das BIP. Ein Rückgang des Preisniveaus (Deflation) senkt das BIP.\n**Reales BIP:** Das BIP wird mit **Preisen eines bestimmten Basisjahres** bewertet, d. h., der Preis wird konstant gehalten: Die BIP-Veränderung stellt die reine Erhöhung der Produktion einer Volkswirtschaft im Zeitablauf dar. Das BIP ist um Preissteigerungen bereinigt.\nKurz: Nominelles BIP = BIP zu laufenden Preisen · Reales BIP = BIP zu konstanten Preisen',
+      check: ['nominell: Preise des **laufenden** Jahres (Inflation erhöht das BIP)', 'real: Preise eines bestimmten **Basisjahres**, um Preissteigerungen bereinigt'] },
+    { n: 27, topic: 'gdp', p: 1, q: 'Wie errechnet sich das BIP pro Kopf?', page: 53, kind: 'self',
       model: '**BIP pro Kopf = BIP der Volkswirtschaft ÷ Bevölkerungsanzahl der Volkswirtschaft**',
-      check: ['BIP geteilt durch die Bevölkerungsanzahl'] },
-    { n: 28, topic: 'gdp', p: 2, q: 'Nenne 2 Kritikpunkte am BIP', page: null, kind: 'self', missing: true,
-      model: 'Lernzettel: Das BIP sagt nichts darüber aus,\n– wie alt oder neu die **Infrastruktur** einer Volkswirtschaft ist,\n– wie gesund oder krank die **Bevölkerung** ist.',
-      check: ['Kritikpunkt 1, z. B. sagt nichts über die Infrastruktur aus', 'Kritikpunkt 2, z. B. sagt nichts über die Gesundheit der Bevölkerung aus'] },
+      check: ['BIP der Volkswirtschaft geteilt durch die Bevölkerungsanzahl'] },
+    { n: 28, topic: 'gdp', p: 2, q: 'Nenne 2 Kritikpunkte am BIP', page: 55, kind: 'list', answer: () => listAny(CRITIC_ITEMS, 2),
+      model: 'Die Beseitigung von **Umweltschäden**, vermehrte **Unfälle**, vermehrte **Spitalsaufenthalte** oder **militärische Rüstung** können sogar eine Erhöhung des BIP mit sich bringen und so Wohlstandsgewinn vortäuschen. Weiters erfolgt keine Messung,\n– wer tatsächlich erwirtschaftet hat (Arm und Reich),\n– ob ressourcen- und umweltschonend gewirtschaftet wird,\n– wie alt oder neu die **Infrastruktur** ist,\n– wie sauber die Umwelt ist,\n– wie gesund oder krank eine **Bevölkerung** ist,\n– wie gut oder schlecht die Gesundheitsversorgung ist,\n– wie hoch die Lebenserwartung ist,\n– wie hoch die Alphabetisierungsrate ist,\n– ob die Sicherheit der Bevölkerung gewährleistet ist.\nS. 56 zusätzlich: **unentgeltliche Leistungen** (Hausarbeit, Kindererziehung, Pflege, Vereinstätigkeit), **Heimwerkerarbeiten**, **Schattenwirtschaft** (Schwarzarbeit, Schwarzmarkt) und **externe Kosten** werden nicht erfasst.' },
   ];
   const ptsText = p => `${p} ${p === 1 ? 'Punkt' : 'Punkte'}`;
   const pageText = q => q.missing ? BOOK_MISSING : q.page ? `Buch S. ${q.page}` : '';
@@ -528,7 +545,7 @@
   gen('g-bip', 'gdp', 'BIP, Wertschöpfung, pro Kopf', 1, 3, 2, (r, st) => {
     if (st === 1) {
       const c = '**BIP** = Gesamtwert aller Sachgüter und Dienstleistungen für den [Endverbrauch|Export], die [innerhalb einer Volkswirtschaft|von Inländern weltweit] in einem bestimmten Zeitabschnitt hergestellt werden. Das **nominelle** BIP wird mit Preisen [des laufenden Jahres|eines Basisjahres] bewertet, das **reale** BIP mit Preisen [eines bestimmten Basisjahres|des laufenden Jahres].';
-      return { kicker: 'BIP', ask: 'Ergänze die Definitionen.', answer: cloze(r, c), solution: [fill(c), 'BIP-Definition: Buch S. 15. Nominell/real: Lernzettel (Buchseite fehlt noch).'] };
+      return { kicker: 'BIP', ask: 'Ergänze die Definitionen.', answer: cloze(r, c), solution: [fill(c), 'Buch S. 15 und S. 52.'] };
     }
     if (st === 2) {
       const pop = r.pick([8.9, 9.0, 9.1, 9.2]), bip = r.pick([450, 470, 480, 500, 520]), perHead = bip * 1000 / pop;
@@ -537,6 +554,26 @@
     const ch = r.pick(CHAINS), v1 = r.pick([200, 300, 400, 500]), v2 = v1 + r.pick([200, 300, 400]), v3 = v2 + r.pick([300, 500, 700]), k = r.int(1, 2);
     const vor = k === 1 ? v1 : v2, sell = k === 1 ? v2 : v3;
     return { kicker: 'Wertschöpfung', lead: `${ch[0]} verkauft um ${v1} EUR an ${ch[1].split(' ')[0]}. ${ch[1]} verkauft um ${v2} EUR an ${ch[2].split(' ')[0]}. ${ch[2]} verkauft um ${v3} EUR an die Kund/innen.`, ask: `Wie hoch ist die Wertschöpfung der Stufe **${ch[k].split(' ')[0]}**?`, answer: numField('w', 'Wertschöpfung in EUR', sell - vor), hints: ['Verkaufserlös je Produktionsstufe − Summe der Vorleistungen.'], solution: [`${sell} − ${vor} = **${sell - vor} EUR**`, `Alle Stufen zusammen: ${v1} + ${v2 - v1} + ${v3 - v2} = ${v3} EUR = Wert des Endprodukts.`] };
+  });
+  // BIP oder BNE: Inlandsprinzip / Inländerprinzip (S. 47) und Fälle nach Arbeitsaufgabe 6 (S. 59).
+  const BIP_CASES = [
+    ['Eine Familie aus Deutschland verbringt ihren Sommerurlaub in Österreich.', true, 'Die Leistung (Hotel, Gastronomie) wird **in Österreich** erbracht.'],
+    ['Julias Mutter lässt sich die Haare von einer Friseurin schneiden.', true, 'Bezahlte Dienstleistung im Inland.'],
+    ['Sie bezahlen bei Ihrem Zahnarzt 600,00 Euro für eine neue Krone.', true, 'Bezahlte Dienstleistung im Inland.'],
+    ['Ein Freund arbeitet ehrenamtlich bei der Rettung.', false, '**Unentgeltliche** Leistungen werden nicht erfasst (S. 56).'],
+    ['Ein österreichischer Bäcker hat eine Filiale in Deutschland.', false, 'Hergestellt wird **in Deutschland** → deutsches BIP. Das Einkommen zählt aber zum österreichischen **BNE**.'],
+    ['Sie fahren mit dem Zug von Bregenz nach Innsbruck.', true, 'Bezahlte Dienstleistung im Inland.'],
+    ['Turhan pflegt seine Eltern bei sich zu Hause.', false, '**Unentgeltliche** Pflege von Angehörigen wird nicht erfasst (S. 56).'],
+    ['Jemand renoviert sein Bad selbst und kauft dafür Fliesen im Baumarkt.', false, 'Heimwerkerarbeit wird nicht erfasst, **nur das gekaufte Material** (S. 56).'],
+    ['Ein Maler streicht „ohne Rechnung“ eine Wohnung (Pfusch).', false, '**Schwarzarbeit** gehört zur Schattenwirtschaft und wird nicht erfasst (S. 56).'],
+  ];
+  gen('g-bne', 'gdp', 'BIP oder BNE', 1, 2, 2, (r, st) => {
+    if (st === 1) {
+      const c = 'Das **BIP** erfasst den Gesamtwert aller Sachgüter und Dienstleistungen, die [innerhalb einer Volkswirtschaft|von Inländern] von In- und Ausländern hergestellt wurden: [Inlandsprinzip|Inländerprinzip]. Das **BNE** erfasst den Gesamtwert, der [von Inländern|innerhalb einer Volkswirtschaft] (= Personen mit Hauptwohnsitz im Inland) hergestellt wurde: [Inländerprinzip|Inlandsprinzip].';
+      return { kicker: 'BIP und BNE (S. 47)', ask: 'Ergänze.', answer: cloze(r, c), solution: [fill(c)], takeaway: 'BNE = BIP − Einkommen der Ausländer im Inland + Einkommen der Inländer aus dem Ausland.' };
+    }
+    const list = r.sample(BIP_CASES, 4);
+    return { kicker: 'Österreichisches BIP (S. 59)', ask: 'Wirkt sich das auf das österreichische BIP aus? Richtig = ja.', answer: tf(list), solution: list.map(([t, y, w]) => (y ? '**Ja:** ' : '**Nein:** ') + t + ' ' + w) };
   });
   saGen('gdp', 'SA-Fragen 23–28');
 
