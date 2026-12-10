@@ -120,11 +120,18 @@
   const fig = id => `<svg class="m-fig" viewBox="0 0 64 56" aria-hidden="true">${FIG[id]}</svg>`;
   // Hero: supply and demand cross while the equilibrium dot pulses.
   const art = still => `<div class="hero-art m-art geo-art" aria-hidden="true"><svg viewBox="0 0 224 130"><path class="geo-a-ax" d="M24 12v104h188"/><path class="geo-a-s" d="M40 108L196 22"/><path class="geo-a-d" d="M40 22L196 108"/><circle class="geo-a-e" cx="118" cy="65" r="7">${still ? '' : '<animate attributeName="r" values="6;10;6" dur="2.6s" repeatCount="indefinite"/>'}</circle><text x="200" y="20">S</text><text x="200" y="116">D</text><text x="128" y="58">E</text></svg></div>`;
-  // Cheat sheet: the whole catalogue of the 28 test questions with the book answers.
+  // Cheat sheet: short exam answers followed by the book answers.
   const cheatSheet = () => {
-    const card = q => `<article class="geo-q${q.missing ? ' missing' : ''}"><header><span class="geo-qn">${q.n}</span><h3>${esc(q.q)}</h3><span class="geo-qp">${q.p} P.</span></header><div class="geo-qa">${lines(q.model)}</div>${q.note ? `<p class="geo-qnote">${rich(q.note)}</p>` : ''}<p class="geo-qsrc">${q.missing ? esc(G.BOOK_MISSING) : `Buch S. ${q.page}`}</p></article>`;
+    const short = (q, part, label) => {
+      const list = q.n === 1 ? 'ol' : 'ul';
+      return `<p><strong>${label}</strong></p><${list}>${G.testAnswer(q, part).map(line => `<li><strong>${rich(line)}</strong></li>`).join('')}</${list}>`;
+    };
+    const card = q => {
+      const answers = q.kind === 'goal' ? short(q, 0, 'Testantwort 7a') + short(q, 1, 'Testantwort 7b') : short(q, 0, 'Testantwort');
+      return `<article class="geo-q${q.missing ? ' missing' : ''}"><header><span class="geo-qn">${q.n}</span><h3>${esc(q.q)}</h3><span class="geo-qp">${q.p} P.</span></header><div class="geo-qa">${answers}<p>${lines(G.bookAnswer(q))}</p></div>${q.note ? `<p class="geo-qnote">${rich(q.note)}</p>` : ''}</article>`;
+    };
     const total = G.Q.reduce((s, q) => s + q.p, 0);
-    return `<section class="m-section"><h2>Alle ${G.Q.length} Testfragen · ${total} Punkte</h2><p class="geo-sheet-intro">Die Fragen stehen wortgleich wie auf dem Fragenblatt, die Antworten wie im Buch.</p><div class="geo-seq-start"><button class="button primary" data-action="m-seq">Der Reihe nach abfragen</button><button class="button secondary" data-action="m-seq" data-order="mix">Zufällige Reihenfolge</button></div><div class="geo-sheet">${G.Q.map(card).join('')}</div></section>`;
+    return `<section class="m-section"><h2>Alle ${G.Q.length} Testfragen · ${total} Punkte</h2><p class="geo-sheet-intro">Zu jeder Frage steht zuerst die kurze Testantwort, danach die Erklärung aus dem Buch.</p><div class="geo-seq-start"><button class="button primary" data-action="m-seq">Der Reihe nach abfragen</button><button class="button secondary" data-action="m-seq" data-order="mix">Zufällige Reihenfolge</button></div><div class="geo-sheet">${G.Q.map(card).join('')}</div></section>`;
   };
 
   window.WWGeoCourse = {

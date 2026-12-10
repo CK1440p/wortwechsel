@@ -80,7 +80,11 @@ test('geo: typed lists accept any order, typos and book synonyms, and name typic
   assert.equal(maslow.ok, false); assert.equal(maslow.score, 0.6); assert.match(maslow.msgs.join(' '), /gehört nicht hierher/);
   assert.equal(M.check(sa(11), { v: 'kürzere Einschulungszeit', n: 'Entfremdung der Arbeit' }).ok, true);
   assert.equal(M.check(sa(11), { v: 'Entfremdung', n: 'monotone Arbeit' }).ok, false);
-  assert.equal(M.check(sa(20), { l0: 'Höchstpreis', l1: 'Subventionen' }).ok, true);
+  const twoMeasures = M.check(sa(20), { l0: 'Höchstpreis', l1: 'Subventionen' });
+  assert.equal(twoMeasures.ok, true);
+  assert.equal(twoMeasures.score, 1);
+  assert.equal(twoMeasures.fields.some(field => field.want), false);
+  assert.equal(M.check(sa(20), { l0: 'Höchstpreis' }).score, 0.5);
   assert.match(M.check(sa(15), { l0: 'Nettoinvestition', l1: '', l2: '', l3: '' }).msgs.join(' '), /Abschreibung/);
 });
 test('geo: book numbers come out right (elasticity, Sparquote, Rentabilität)', () => {
@@ -102,6 +106,44 @@ test('geo test simulation: full test is the whole sheet, half and short are rand
     assert.equal(half.tasks.length, 14); assert.equal(short.tasks.length, 7);
     const nums = short.tasks.map(t => Number(t.title.slice(6))); assert.deepEqual(nums, [...nums].sort((x, y) => x - y));
   }
+});
+test('all 29 short exam answers pass their own grading and fit the point-based word limits', () => {
+  const wordLimits = [0, 12, 20, 25, 35, 35, 35];
+  const sequence = G.sequence();
+  const exam = G.buildTest(1, 'full');
+  const parts = exam.tasks.flatMap((task, i) => task.parts.map((part, index) => ({ q: G.Q[i], part, index })));
+  assert.equal(sequence.length, 29);
+  assert.equal(parts.length, sequence.length);
+  parts.forEach(({ q, part, index }, i) => {
+    const task = sequence[i], where = task.kicker;
+    const lines = G.testAnswer(q, index);
+    assert.equal(task.qn, q.n, where);
+    assert.ok(lines.join(' ').trim().split(/\s+/).length <= wordLimits[part.points], where);
+    let response = lines.join('\n');
+    if (task.answer.type === 'list') {
+      const entries = lines.flatMap(line => line.split(' / '));
+      assert.equal(entries.length, task.answer.fields.length, where);
+      response = Object.fromEntries(task.answer.fields.map((field, j) => [field.key, entries[j]]));
+      assert.equal(M.check(part, response).ok, true, `exam ${where}`);
+    }
+    const result = M.check(task, response);
+    assert.equal(result.ok, true, where);
+    if (q.n === 20) {
+      assert.equal(result.fields.filter(field => field.state === 'ok').length, 4);
+      assert.equal(task.solution.length, 2);
+    }
+    assert.match(task.solution[0], /^\*\*Testantwort:\*\*/);
+    for (const line of lines) assert.ok(task.solution[0].includes(line), where);
+    assert.match(task.solution[1], /^Aus dem Buch \(S\. \d+(?:–\d+)?\): /);
+    assert.ok(task.solution[1].endsWith(q.model), where);
+    if (part.answer.type === 'selfcheck') {
+      assert.equal(part.answer.model, task.solution[0], where);
+      assert.deepEqual(part.answer.checklist, q.check, where);
+      assert.equal(part.solution[0], task.solution[1], where);
+    } else {
+      assert.deepEqual(part.solution, task.solution, where);
+    }
+  });
 });
 
 function app(store = new Map()) {
@@ -135,6 +177,13 @@ test('Geo is its own subject with seven topics, labs and the question catalogue'
   assert.equal(a.document.querySelectorAll('.m-topic-grid .set-card').length, 7);
   for (const s of ['Wirtschaften', 'Boden, Arbeit, Bildung', 'Markt', 'Preis', 'Kreislauf und BIP']) assert.match(a.text(), new RegExp(s));
   a.click('[data-action="m-formulas"]'); assert.equal(a.document.querySelectorAll('.geo-q').length, 28); assert.match(a.text(), /80 Punkte/); assert.equal(a.document.querySelectorAll('.geo-q.missing').length, 0);
+  const goal = a.document.querySelectorAll('.geo-q .geo-qa')[6];
+  const [aLabel, aAnswer, bLabel, bAnswer, book] = [...goal.children];
+  assert.equal(aLabel.textContent, 'Testantwort 7a');
+  assert.equal(aAnswer.querySelectorAll('li > strong').length, 3);
+  assert.equal(bLabel.textContent, 'Testantwort 7b');
+  assert.equal(bAnswer.querySelectorAll('li > strong').length, 2);
+  assert.match(book.textContent, /^Aus dem Buch \(S\. 15\):/);
   a.click('[data-action="m-home"]'); a.click('[data-action="m-topic"][data-topic="basics"]');
   assert.equal(a.document.querySelectorAll('#m-lab .geo-lvl.on').length, 5);
   a.click('#m-lab [data-geo="hide"]'); assert.equal(a.document.querySelectorAll('#m-lab .geo-lvl.on').length, 0);
@@ -162,7 +211,13 @@ test('geo test simulation can be submitted and graded', () => {
   assert.equal(a.document.querySelectorAll('.m-exam .qa-test-item').length, 28); assert.ok(a.$('.m-exam .geo-field input'), 'typed list field');
   a.click('[data-action="m-exam-submit"]'); a.click('#confirm-action');
   assert.match(a.text(), /Korrektur/);
-  assert.ok(a.$('.m-exam [data-tick]'), 'self-assessment is still available in the test');
+  const listSteps = a.$('[data-part-box="0-0"] .m-steps');
+  assert.match(listSteps.children[0].textContent, /^Testantwort:/);
+  assert.match(listSteps.children[1].textContent, /^Aus dem Buch \(S\. 8\):/);
+  const written = a.$('[data-part-box="1-0"]');
+  assert.ok(written.querySelector('[data-tick]'), 'self-assessment is still available in the test');
+  assert.match(written.querySelector('.m-compare .qa-answer').textContent, /^Testantwort:.*Existenzbedürfnisse/s);
+  assert.match(written.querySelector('.m-steps').textContent, /^Aus dem Buch \(S\. 9\):/);
   a.click('[data-action="m-exam-finish"]'); assert.equal(a.data().geo.test.runs, 1); assert.equal(a.data().twa.test.runs, 0);
 });
 test('geo sequence: the test questions in order, 7 as a and b, only-the-missed and shuffled variants', () => {
