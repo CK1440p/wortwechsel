@@ -84,10 +84,21 @@
       const trap = (a.traps || []).find(t => t.keys.some(k => fold(k).length >= 4 && n.includes(fold(k))));
       return trap ? { state: 'trap', msg: trap.msg } : { state: 'wrong', msg: '' };
     });
-    // For the correction: every wrong field gets one item that is still missing.
-    results.forEach((x, i) => { const f = a.fields[i]; if (x.state === 'ok' || f.num) return; const pool = f.from || a.items.map((_, j) => j), miss = pool.find(j => !used.has(j)); if (miss !== undefined) { used.add(miss); x.want = a.items[miss].name; } });
     const right = results.filter(x => x.state === 'ok').length, empty = results.every(x => x.state === 'empty');
-    return { empty, ok: right === results.length, score: right / results.length, fields: results, msgs: [...new Set(results.filter(x => x.msg && x.state !== 'ok').map(x => x.msg))] };
+    const required = a.required ?? results.length;
+    // Suggest missing items only up to the number needed for full credit.
+    let remaining = required - right;
+    results.forEach((result, i) => {
+      const field = a.fields[i];
+      if (result.state === 'ok' || field.num || remaining <= 0) return;
+      const pool = field.from || a.items.map((_, j) => j);
+      const missing = pool.find(j => !used.has(j));
+      if (missing === undefined) return;
+      used.add(missing);
+      result.want = a.items[missing].name;
+      remaining--;
+    });
+    return { empty, ok: right >= required, score: Math.min(1, right / required), fields: results, msgs: [...new Set(results.filter(x => x.msg && x.state !== 'ok').map(x => x.msg))] };
   }
   M.types.list = { ...(M.types.list || {}), check: checkList };
   const it = (name, ...keys) => ({ name, keys });
@@ -156,91 +167,140 @@
   // kind: 'list' → typed list (auto-graded); 'self' → write, then compare with the book answer and tick the checklist.
   const Q = [
     { n: 1, topic: 'basics', p: 5, q: 'Skizziere die Maslowsche Bedürfnispyramide', page: 8, kind: 'list', answer: () => listOrdered(PYR_ITEMS, PYR_LABELS),
+      testAnswer: PYR.map(([name]) => name),
       model: `Von unten nach oben:\n${PYR.map(([n, ex], i) => `${i + 1}. **${n}** (${ex})`).join('\n')}\nNach Abraham Maslow werden die Bedürfnisse nach der Dringlichkeit befriedigt.`, note: 'Laut Lernzettel muss man die Beispiele nicht wissen.' },
     { n: 2, topic: 'basics', p: 1, q: 'Was versteht man unter „Basic Needs“? Nenne hierfür 2 Beispiele', page: 9, kind: 'self',
+      testAnswer: ['Basic Needs = Existenzbedürfnisse, z. B. ausreichende Ernährung und Kleidung'],
       model: '**Basic Needs = Existenzbedürfnisse**; sind z. B. ausreichende Ernährung, Kleidung, Wohnmöglichkeit, medizinische Versorgung, das Recht auf Bildung und die Möglichkeit, sich am politischen Prozess zu beteiligen.\nIn Entwicklungsländern können die meisten Menschen nur ihre Existenz absichern. Man nennt diese Bedürfnisse Basic Needs.',
       check: ['„Existenzbedürfnisse“ genannt', '2 Beispiele, z. B. ausreichende Ernährung und Kleidung'] },
     { n: 3, topic: 'basics', p: 6, q: 'Was versteht man unter a) Wirtschaftlichkeit, b) Produktivität, c) Rentabilität?', page: 10, kind: 'self',
+      testAnswer: [
+        'Wirtschaftlichkeit: wertmäßige Gegenüberstellung von Leistungen und Kosten',
+        'Rationaler Umgang mit knappen Ressourcen',
+        'Produktivität: mengenmäßige Gegenüberstellung von Output und Input',
+        'Erzeugte Güter je eingesetztem Produktionsfaktor',
+        'Rentabilität: Verzinsung des eingesetzten Kapitals',
+        'Vergleich mit anderen Anlageformen (Sparbuch)',
+      ],
       model: 'a) **Wirtschaftlichkeit:** Wertmäßige Gegenüberstellung von Leistungen und Kosten. Sie ist ein Maß für den rationalen Umgang mit knappen Ressourcen.\nb) **Produktivität:** Mengenmäßige Gegenüberstellung von Output und Input. Die Produktivität drückt das Verhältnis der erzeugten Güter zur Menge der eingesetzten Produktionsfaktoren aus.\nc) **Rentabilität:** Zeigt die Verzinsung des eingesetzten Kapitals. Ein Unternehmer möchte schließlich wissen, ob sich das Geld, das er ins Unternehmen investiert, besser verzinst als auf einem Sparbuch oder mit sonstigen alternativen Anlageformen.',
       check: ['Wirtschaftlichkeit: **wertmäßige** Gegenüberstellung von Leistungen und Kosten', 'Wirtschaftlichkeit: Maß für den rationalen Umgang mit knappen Ressourcen', 'Produktivität: **mengenmäßige** Gegenüberstellung von Output und Input', 'Produktivität: Verhältnis der erzeugten Güter zur Menge der eingesetzten Produktionsfaktoren', 'Rentabilität: Verzinsung des eingesetzten Kapitals', 'Rentabilität: Vergleich mit Sparbuch oder anderen Anlageformen'] },
     { n: 4, topic: 'vwl', p: 2, q: 'Worin besteht der Unterschied zwischen Betriebs- und Volkswirtschaftslehre?', page: 11, kind: 'self',
+      testAnswer: ['BWL: Prozesse und Abläufe in einem Unternehmen', 'VWL: wirtschaftliches Verhalten von Individuen auf Märkten und gesamtwirtschaftliche Fragestellungen'],
       model: 'Die **BWL** beschäftigt sich mit Prozessen und Abläufen in einem Unternehmen und dessen Bereichen (z. B. Beschaffung, Marketing, Controlling).\nDie **VWL** beschäftigt sich mit dem wirtschaftlichen Verhalten von Individuen auf Märkten sowie mit gesamtwirtschaftlichen Fragestellungen.',
       check: ['BWL: Prozesse und Abläufe in einem Unternehmen', 'VWL: wirtschaftliches Verhalten von Individuen auf Märkten und gesamtwirtschaftliche Fragestellungen'] },
     { n: 5, topic: 'vwl', p: 2, q: 'Worin besteht der Unterschied zwischen Mikro- und Makroökonomie?', page: 12, kind: 'self',
+      testAnswer: ['Mikroökonomie: einzelne kleinste Einheiten eines Wirtschaftssystems', 'Makroökonomie: gesamtwirtschaftliche Phänomene und Zusammenhänge'],
       model: 'Die **Mikroökonomie** betrachtet jede einzelne kleinste Einheit eines Wirtschaftssystems. Es wird das individuelle Verhalten der Wirtschaftsteilnehmer (private Haushalte, Unternehmen und Staat) untersucht.\nDie **Makroökonomie** beschäftigt sich mit gesamtwirtschaftlichen Phänomenen und Zusammenhängen. Makroökonomische Größen erhält man durch die Addition mikroökonomischer Größen, z. B. des Konsums aller österreichischen Haushalte.',
       check: ['Mikro: jede einzelne kleinste Einheit eines Wirtschaftssystems', 'Makro: gesamtwirtschaftliche Phänomene und Zusammenhänge'] },
     { n: 6, topic: 'vwl', p: 1, q: 'Was ist mit „Ceteris paribus“ gemeint?', page: 13, kind: 'self',
+      testAnswer: ['Ceteris paribus = unter sonst gleichen Bedingungen'],
       model: 'Ceteris paribus heißt **„unter sonst gleichen Bedingungen“**. Mit diesem in der Volkswirtschaftstheorie üblichen Kunstgriff wird versucht, komplizierte Zusammenhänge im Wirtschaftsgeschehen vereinfacht darzustellen.',
       check: ['„unter sonst gleichen Bedingungen“'] },
     { n: 7, topic: 'vwl', p: 5, q: 'Nenne 3 Ziele des magischen Vielecks und beschreibe eines davon genauer', page: 15, kind: 'goal',
+      testAnswer: [
+        ['Wirtschaftswachstum', 'Geldwertstabilität', 'Vollbeschäftigung'],
+        ['Vollbeschäftigung: Alle arbeitsfähigen und arbeitswilligen Erwerbspersonen finden eine Arbeit', 'Nach Eurostat: Arbeitslosigkeit unter 4 %'],
+      ],
       model: `Die 8 Ziele: ${GOALS.map(g => g[0]).join(', ')}.\nZ. B. **Vollbeschäftigung:** ${GOALS[2][1]}`,
       check: ['Ein Ziel mit der Beschreibung aus dem Buch erklärt', 'Mit Detail, z. B. Messung mit dem BIP, 2 %-Ziel der EZB oder 4 % Arbeitslosigkeit'] },
     { n: 8, topic: 'factors', p: 2, q: 'Wie heißen die Produktionsfaktoren?', page: 18, kind: 'list', answer: () => listAny(FACTOR_ITEMS, 4),
+      testAnswer: FACTOR_ITEMS.map(item => item.name),
       model: 'Die Volkswirtschaftslehre unterscheidet die Produktionsfaktoren **Boden, Arbeit und Kapital**. Heute werden auch **Bildung, Know-how und technischer Fortschritt** zu den Produktionsfaktoren gezählt.' },
     { n: 9, topic: 'factors', p: 3, q: 'In welchen 3 Bereichen trägt der Boden zur Güterherstellung bei?', page: 19, kind: 'list', answer: () => listAny(SOIL_ITEMS, 3),
+      testAnswer: SOIL_ITEMS.map(item => item.name),
       model: '**Anbauboden** (Landwirtschaft, Forstwirtschaft), **Abbauboden** (Bodenschätze wie Kohle, Erze, Erdöl, Sand, Kies; Energiewirtschaft), **Standortboden** (Betriebe, Infrastruktur wie Flughafen, Wohnungen).' },
     { n: 10, topic: 'factors', p: 3, q: 'Was versteht man unter Arbeitsteilung und worin besteht ihr Ziel?', page: 22, kind: 'self',
+      testAnswer: ['Aufteilung ursprünglich geschlossener Arbeitsvorgänge', 'Auf verschiedene Personen, Personengruppen oder Wirtschaftseinheiten', 'Ziel: Erhöhung der Produktion bzw. der Produktivität'],
       model: '**Arbeitsteilung** ist die Aufteilung ursprünglich geschlossener Arbeitsvorgänge auf verschiedene Personen, Personengruppen oder Wirtschaftseinheiten. Arbeitsteilung führte auch zu einer gewissen Spezialisierung.\n**Ziel der Arbeitsteilung** ist die Erhöhung der Produktion bzw. der Produktivität.',
       check: ['Aufteilung ursprünglich geschlossener Arbeitsvorgänge', 'auf verschiedene Personen, Personengruppen oder Wirtschaftseinheiten', 'Ziel: Erhöhung der Produktion bzw. der Produktivität'] },
     { n: 11, topic: 'factors', p: 2, q: 'Nenne je einen Vor- und einen Nachteil der Arbeitsteilung', page: 23, kind: 'list',
+      testAnswer: ['Vorteil: Höhere Produktivität durch Spezialisierung', 'Nachteil: Entfremdung der Arbeit'],
       answer: () => ({ type: 'list', items: [...PRO, ...CON], fields: [{ key: 'v', label: 'Vorteil', from: [0, 1] }, { key: 'n', label: 'Nachteil', from: [2, 3, 4, 5] }], traps: [] }),
       model: `**Vorteile:** ${PRO.map(x => x.name).join('; ')}.\n**Nachteile:** ${CON.map(x => x.name).join('; ')}.` },
     { n: 12, topic: 'factors', p: 3, q: 'Welche Arten der Arbeitsteilung werden unterschieden?', page: 23, kind: 'list', answer: () => listAny(DIV_ITEMS, 3, { traps: DIV_TRAPS }),
+      testAnswer: DIV_ITEMS.map(item => item.name),
       model: '**Zwischenbetrieblich:**\n– **international:** Spezialisierung einzelner Länder (z. B. Wolle aus Neuseeland)\n– **national:** Spezialisierung von Unternehmen innerhalb einer Volkswirtschaft, vertikal (Betriebe auf unterschiedlichen Produktionsstufen) oder horizontal (mehrere Betriebe auf der gleichen Produktionsstufe)\n**Innerbetrieblich:** Spezialisierung von Arbeitskräften, Verteilung der Arbeit auf verschiedene Mitarbeiter/innen und Bereiche' },
     { n: 13, topic: 'capital', p: 3, q: 'In welchen Formen kann Kapital verwendet werden?', page: 25, kind: 'list', answer: () => listAny(CAP_ITEMS, 3),
+      testAnswer: CAP_ITEMS.map(item => item.name),
       model: '**Geldkapital:** finanzielle Mittel, die jederzeit in Sachkapital umgewandelt werden können (Bankguthaben, Anleihen, Bargeld)\n**Real- oder Sachkapital:** materielle und immaterielle Produktionsmittel, die der weiteren Gütererstellung dienen (Gebäude, Maschinen, Anlagen; Patente, Konzessionen)\n**Sozialkapital:** die Infrastruktur einer Volkswirtschaft, die den Entwicklungsstand bestimmt (Energieversorgung, Straßen, Bildungswesen)' },
     { n: 14, topic: 'capital', p: 3, q: 'Welche Sparmotive können unterschieden werden?', page: 25, kind: 'list', answer: () => listAny(SAVE_ITEMS, 3),
+      testAnswer: ['Zwecksparen: Finanzierung künftigen Konsums', 'Ertragssparen: zusätzliche Einkommensquelle', 'Vorsorgesparen: Absicherung gegenüber unvorhersehbaren Ereignissen'],
       model: 'Finanzierung künftigen Konsums (**Zwecksparen**)\nSchaffung einer zusätzlichen Einkommensquelle (**Ertragssparen**)\nAbsicherung gegenüber unvorhersehbaren Ereignissen (**Vorsorgesparen**)' },
     { n: 15, topic: 'capital', p: 4, q: 'Welche Arten der Bruttoinvestitionen gibt es?', page: 26, kind: 'list', answer: () => listAny(INV_ITEMS, 4, { traps: INV_TRAPS }),
+      testAnswer: INV_ITEMS.map(item => item.name),
       model: '**Erweiterungsinvestitionen:** dienen der Erhöhung oder der Vergrößerung der bisherigen betrieblichen Leistungsfähigkeit\n**Rationalisierungsinvestitionen:** eine Anlage wird durch eine wirtschaftlichere ersetzt, sodass eine bestimmte Menge (Output) mit geringerem Einsatz (Input) erbracht werden kann\n**Lagerinvestitionen:** Zuwachs der Lagerbestände in Handel, Gewerbe, Industrie\n**Ersatzinvestitionen (Reinvestitionen):** Ersatz einer unbrauchbaren Anlage durch eine neue Anlage. Die bisherige Produktion soll aufrechterhalten werden.' },
     { n: 16, topic: 'market', p: 2, q: 'Wie werden Angebot und Nachfrage definiert?', page: 32, kind: 'self',
+      testAnswer: ['Angebot: Gütermenge, die man zu einem bestimmten Preis verkaufen will', 'Nachfrage: Gütermenge, die man zu einem bestimmten Preis kaufen will'],
       model: 'Als **Angebot** bezeichnet man jene Menge an Gütern, die bestimmte Wirtschaftssubjekte zu einem bestimmten Preis **verkaufen** wollen.\nAls **Nachfrage** wird jene Menge an Gütern bezeichnet, die bestimmte Wirtschaftssubjekte zu einem bestimmten Preis **kaufen** wollen.',
       check: ['Angebot: Menge an Gütern, die zu einem bestimmten Preis **verkauft** werden soll', 'Nachfrage: Menge an Gütern, die zu einem bestimmten Preis **gekauft** werden soll'] },
     { n: 17, topic: 'market', p: 5, q: 'Unter welchen Voraussetzungen gilt ein Markt als vollkommen?', page: 35, kind: 'self',
+      testAnswer: ['Homogene Güter', 'Vollständige Markttransparenz: Anbieter, Nachfrager, Preise und Qualität bekannt', 'Keine räumliche oder zeitliche Differenzierung', 'Marktzugang für alle offen', 'Keine Präferenzen für Käufer oder Verkäufer'],
       model: '– Die Güter sind bezüglich Art und Beschaffenheit identisch (homogen).\n– Die Zahl der Anbieter und Nachfrager, die Preise, zu denen ein Angebot oder eine Nachfrage erfolgen, sowie die Qualität der Güter sind bekannt (vollständige Markttransparenz).\n– Es existiert keine räumliche oder zeitliche Differenzierung zwischen Angebot und Nachfrage.\n– Der Marktzugang ist allen Anbietern und Nachfragern offen.\n– Es gibt keine Präferenzen bezüglich bestimmter Käufer oder Verkäufer.',
       check: ['Güter identisch (homogen)', 'vollständige Markttransparenz (Anbieter, Nachfrager, Preise, Qualität bekannt)', 'keine räumliche oder zeitliche Differenzierung', 'Marktzugang für alle offen', 'keine Präferenzen für bestimmte Käufer oder Verkäufer'] },
     { n: 18, topic: 'price', p: 3, q: 'Welche Preisarten werden unterschieden?', page: 37, kind: 'list', answer: () => listAny(PRICE_ITEMS, 3),
+      testAnswer: PRICE_ITEMS.map(item => item.name),
       model: '**Freie Marktpreise:** Die Preise ergeben sich aufgrund des freien Spiels von Angebot und Nachfrage.\n**Staatlich beeinflusste Preise:** Die Preise werden über vorgegebene Obergrenzen (Höchstpreise) bzw. Untergrenzen (Mindestpreise) sowie durch Steuern und Subventionen mitbestimmt.\n**Staatlich festgesetzte Preise:** Die Preise werden (häufig aus sozialen Gründen) vom Staat festgelegt.' },
     { n: 19, topic: 'market', p: 5, q: 'Nenne die Merkmale eines Polypols', page: 38, kind: 'list', answer: () => listAny(POLY_ITEMS, 5),
+      testAnswer: POLY_ITEMS.map(item => item.name),
       model: 'Merkmale einer vollständigen Konkurrenz (Polypol):\n– Annähernd gleichartige Güter\n– Viele Marktteilnehmer\n– Geringe Marktanteile je Teilnehmer\n– Hohe Markttransparenz\n– Leichter Marktzugang' },
-    { n: 20, topic: 'price', p: 2, q: 'Welche Möglichkeit hat ein Staat, Preise zu beeinflussen?', page: 39, kind: 'list', answer: () => listAny(STATE_ITEMS, 2),
-      model: 'Der Staat kann für bestimmte Produkte einen **Höchstpreis** oder einen **Mindestpreis** festlegen. Weiters kann er mittels **Subventionen und Transferzahlungen** sowie **Steuern** auf die Preisgestaltung Einfluss nehmen.\n(Seite 40: „Der Staat hat folgende Möglichkeiten, die Höhe des Preises zu beeinflussen: Subvention … Steuern …“)', note: 'Der Lernzettel nennt nur Subventionen und Steuern. Schreib zur Sicherheit auch Höchst- und Mindestpreise dazu.' },
+    { n: 20, topic: 'price', p: 2, q: 'Welche Möglichkeit hat ein Staat, Preise zu beeinflussen?', page: 39, pageEnd: 40, kind: 'list',
+      answer: () => ({ ...listAny(STATE_ITEMS, 4, { labels: ['1.', '2.', '3. (freiwillig)', '4. (freiwillig)'] }), required: 2 }),
+      testAnswer: ['Höchstpreis / Mindestpreis festlegen', 'Subventionen (Transferzahlungen)', 'Steuern'],
+      model: 'Der Staat kann für bestimmte Produkte einen **Höchstpreis** oder einen **Mindestpreis** festlegen. Weiters kann er mittels **Subventionen und Transferzahlungen** sowie **Steuern** auf die Preisgestaltung Einfluss nehmen.\n(Seite 40: „Der Staat hat folgende Möglichkeiten, die Höhe des Preises zu beeinflussen: Subvention … Steuern …“)' },
     { n: 21, topic: 'price', p: 2, q: 'Wie errechnet sich die Preiselastizität?', page: 40, kind: 'self',
+      testAnswer: ['Preiselastizität = prozentuelle Veränderung der Menge ÷ prozentuelle Veränderung des Preises'],
       model: '**Preiselastizität = Prozentuelle Veränderung der Menge ÷ Prozentuelle Veränderung des Preises**\nDie Preiselastizität stellt die prozentuale Veränderung der Nachfrage bzw. des Angebots bezogen auf die prozentuale Veränderung des Preises dar.',
       check: ['Zähler (oben): prozentuelle Veränderung der **Menge**', 'Nenner (unten): prozentuelle Veränderung des **Preises**'] },
     { n: 22, topic: 'price', p: 2, q: 'Was versteht man unter a) Substitutionsgütern und b) Komplementärgütern?', page: 42, kind: 'self',
+      testAnswer: ['Substitutionsgüter: Güter, die einander ersetzen können', 'Komplementärgüter: Güter, die miteinander gebraucht werden'],
       model: 'a) **Substitutionsgüter** = Güter, die einander ersetzen können (z. B. Butter und Margarine).\nb) **Komplementärgüter** = Güter, die miteinander gebraucht werden (z. B. Skier und Skibindungen).',
       check: ['Substitutionsgüter: einander **ersetzen**', 'Komplementärgüter: **miteinander** gebraucht'] },
     { n: 23, topic: 'gdp', p: 3, q: 'Nenne die Teilnehmer eines Wirtschaftskreislaufes', page: 46, kind: 'list', answer: () => listAny(CIRCLE_ITEMS, 5),
+      testAnswer: ['Unternehmen', 'Private Haushalte', 'Staat', 'Banken', 'Ausland'],
       model: '**Unternehmen (Betriebe)**, **private Haushalte**, **Staat**, **Banken (Kreditinstitute)** und **Ausland**.' },
     { n: 24, topic: 'gdp', p: 4, q: 'Worin besteht der Unterschied zwischen BIP und BNE?', page: 47, kind: 'self',
+      testAnswer: [
+        'BIP (Inlandsprinzip): Gesamtwert der Sachgüter und Dienstleistungen, innerhalb einer Volkswirtschaft von In- und Ausländern hergestellt.',
+        'BNE (Inländerprinzip): Gesamtwert der Sachgüter und Dienstleistungen, von Inländern mit Hauptwohnsitz im Inland hergestellt.',
+      ],
       model: '**Bruttoinlandsprodukt (BIP):** Das BIP erfasst den Gesamtwert aller Sachgüter und Dienstleistungen, die **innerhalb einer Volkswirtschaft** von In- und Ausländern in einem bestimmten Zeitabschnitt hergestellt wurden.\n→ Bruttoinlandsprodukt = **Inlandsprinzip**\n**Bruttonationaleinkommen (BNE):** Das BNE erfasst den Gesamtwert aller Sachgüter und Dienstleistungen, die in einem bestimmten Zeitabschnitt **von Inländern** (= Personen mit Hauptwohnsitz im Inland) hergestellt wurden.\n→ Bruttonationaleinkommen = **Inländerprinzip**\nBeispiel Österreich: Das BNE ergibt sich, indem man vom BIP die Einkommen abzieht, die von Ausländern in Österreich erzielt werden, und die Einkommen hinzufügt, die von Österreichern erbracht werden, die im Ausland leben.',
       check: ['BIP: Gesamtwert aller Sachgüter und Dienstleistungen **innerhalb einer Volkswirtschaft**, von In- und Ausländern hergestellt', 'BIP = **Inlandsprinzip**', 'BNE: Gesamtwert, der **von Inländern** (Hauptwohnsitz im Inland) hergestellt wurde', 'BNE = **Inländerprinzip**'],
       note: 'Der Lernzettel („BNE misst, was die Leute verdienen“) ist zu knapp für 4 Punkte: Schreib die Wörter **Inlandsprinzip** und **Inländerprinzip** dazu.' },
     { n: 25, topic: 'gdp', p: 2, q: 'Wie errechnet sich die Wertschöpfung?', page: 49, kind: 'self',
+      testAnswer: ['Wertschöpfung je Produktionsstufe = Verkaufserlös je Produktionsstufe − Summe der Vorleistungen'],
       model: 'Die **Wertschöpfung** ist der Mehrwert bzw. Wertzuwachs, den ein Unternehmen innerhalb seines Produktionsprozesses schafft.\n  Verkaufserlös je Produktionsstufe\n− Summe der Vorleistungen\n= **Wertschöpfung je Produktionsstufe**\n**Vorleistungen** sind von anderen Unternehmen zugekaufte Sachgüter und Dienstleistungen, die im Produktionsprozess verbraucht, umgewandelt oder weiterverarbeitet werden.',
       check: ['Verkaufserlös je Produktionsstufe', 'minus Summe der Vorleistungen'] },
     { n: 26, topic: 'gdp', p: 2, q: 'Worin besteht der Unterschied zwischen nominellen und realen BIP?', page: 52, kind: 'self',
+      testAnswer: ['Nominelles BIP: Preise des laufenden Jahres, Inflation erhöht das BIP', 'Reales BIP: Preise eines Basisjahres, um Preissteigerungen bereinigt'],
       model: '**Nominelles BIP:** Das BIP wird mit **Preisen des laufenden Jahres** bewertet. Die BIP-Veränderung stellt zum einen eine höhere Produktion und zum anderen eine Preissteigerung im Zeitablauf dar. Eine Zunahme des Preisniveaus (Inflation) erhöht das BIP. Ein Rückgang des Preisniveaus (Deflation) senkt das BIP.\n**Reales BIP:** Das BIP wird mit **Preisen eines bestimmten Basisjahres** bewertet, d. h., der Preis wird konstant gehalten: Die BIP-Veränderung stellt die reine Erhöhung der Produktion einer Volkswirtschaft im Zeitablauf dar. Das BIP ist um Preissteigerungen bereinigt.\nKurz: Nominelles BIP = BIP zu laufenden Preisen · Reales BIP = BIP zu konstanten Preisen',
       check: ['nominell: Preise des **laufenden** Jahres (Inflation erhöht das BIP)', 'real: Preise eines bestimmten **Basisjahres**, um Preissteigerungen bereinigt'] },
     { n: 27, topic: 'gdp', p: 1, q: 'Wie errechnet sich das BIP pro Kopf?', page: 53, kind: 'self',
+      testAnswer: ['BIP pro Kopf = BIP ÷ Bevölkerungsanzahl'],
       model: '**BIP pro Kopf = BIP der Volkswirtschaft ÷ Bevölkerungsanzahl der Volkswirtschaft**',
       check: ['BIP der Volkswirtschaft geteilt durch die Bevölkerungsanzahl'] },
-    { n: 28, topic: 'gdp', p: 2, q: 'Nenne 2 Kritikpunkte am BIP', page: 55, kind: 'list', answer: () => listAny(CRITIC_ITEMS, 2),
+    { n: 28, topic: 'gdp', p: 2, q: 'Nenne 2 Kritikpunkte am BIP', page: 55, pageEnd: 56, kind: 'list', answer: () => listAny(CRITIC_ITEMS, 2),
+      testAnswer: ['Keine Aussage über die Lebenserwartung', 'Keine Aussage über den Zustand der Infrastruktur'],
       model: 'Die Beseitigung von **Umweltschäden**, vermehrte **Unfälle**, vermehrte **Spitalsaufenthalte** oder **militärische Rüstung** können sogar eine Erhöhung des BIP mit sich bringen und so Wohlstandsgewinn vortäuschen. Weiters erfolgt keine Messung,\n– wer tatsächlich erwirtschaftet hat (Arm und Reich),\n– ob ressourcen- und umweltschonend gewirtschaftet wird,\n– wie alt oder neu die **Infrastruktur** ist,\n– wie sauber die Umwelt ist,\n– wie gesund oder krank eine **Bevölkerung** ist,\n– wie gut oder schlecht die Gesundheitsversorgung ist,\n– wie hoch die Lebenserwartung ist,\n– wie hoch die Alphabetisierungsrate ist,\n– ob die Sicherheit der Bevölkerung gewährleistet ist.\nS. 56 zusätzlich: **unentgeltliche Leistungen** (Hausarbeit, Kindererziehung, Pflege, Vereinstätigkeit), **Heimwerkerarbeiten**, **Schattenwirtschaft** (Schwarzarbeit, Schwarzmarkt) und **externe Kosten** werden nicht erfasst.' },
   ];
   const ptsText = p => `${p} ${p === 1 ? 'Punkt' : 'Punkte'}`;
-  const pageText = q => q.missing ? BOOK_MISSING : q.page ? `Buch S. ${q.page}` : '';
+  const testAnswer = (q, part = 0) => q.kind === 'goal' ? q.testAnswer[part] : q.testAnswer;
+  const bookAnswer = q => q.missing ? `${BOOK_MISSING}\n${q.model}` : `Aus dem Buch (S. ${q.page}${q.pageEnd ? `–${q.pageEnd}` : ''}): ${q.model}`;
+  const formattedTestAnswer = (q, part) => `**Testantwort:**\n${testAnswer(q, part).map((line, i) => `${q.n === 1 ? `${i + 1}.` : '–'} ${line}`).join('\n')}`;
+  function saSolution(q, part, answer) {
+    // The self-assessment widget already shows the short answer above the checklist.
+    return [...(answer.type === 'selfcheck' ? [] : [formattedTestAnswer(q, part)]), bookAnswer(q), ...(q.note ? [`**Hinweis:** ${q.note}`] : [])];
+  }
   // A test question as practice task (stage 3) or as exam part.
   function saAnswer(q, part = 0) {
     if (q.kind === 'list') return q.answer();
-    if (q.kind === 'goal') return part === 0 ? listAny(GOAL_ITEMS, 3) : explain(q.model, q.check);
-    return explain(q.model, q.check);
+    if (q.kind === 'goal' && part === 0) return listAny(GOAL_ITEMS, 3);
+    return explain(formattedTestAnswer(q, part), q.check);
   }
   function saTask(q, part = 0) {
     const goalPart = q.kind === 'goal';
     const ask = goalPart ? (part === 0 ? `${q.q}: **a)** Nenne 3 Ziele.` : `${q.q}: **b)** Beschreibe eines davon genauer.`) : q.q;
-    return { kicker: `SA-Frage ${q.n} · ${ptsText(q.p)}`, ask, answer: saAnswer(q, part), hints: q.note ? [q.note] : [], solution: [q.model, ...(q.note ? [`**Hinweis:** ${q.note}`] : []), pageText(q)].filter(Boolean) };
+    const answer = saAnswer(q, part);
+    return { kicker: `SA-Frage ${q.n} · ${ptsText(q.p)}`, ask, answer, hints: q.note ? [q.note] : [], solution: saSolution(q, part, answer) };
   }
   const QBY = Object.fromEntries(Q.map(q => [q.n, q]));
 
@@ -648,9 +708,13 @@
   const E_ = M.engine(GENS, TOPIC_IDS);
   // One exam task per test question; question 7 has two parts (3 + 2 points) like on the sheet.
   function questionTask(q) {
+    const makePart = (index, points, ask) => {
+      const answer = saAnswer(q, index);
+      return { points, ask, answer, solution: saSolution(q, index, answer) };
+    };
     const parts = q.kind === 'goal'
-      ? [{ points: 3, ask: 'Nenne 3 Ziele des magischen Vielecks.', answer: listAny(GOAL_ITEMS, 3), solution: [GOALS.map(g => g[0]).join(', ')] }, { points: 2, ask: 'Beschreibe eines davon genauer.', answer: explain(q.model, q.check), solution: [] }]
-      : [{ points: q.p, ask: q.q, answer: saAnswer(q), solution: [q.model, ...(q.note ? [`**Hinweis:** ${q.note}`] : []), pageText(q)].filter(Boolean) }];
+      ? [makePart(0, 3, 'Nenne 3 Ziele des magischen Vielecks.'), makePart(1, 2, 'Beschreibe eines davon genauer.')]
+      : [makePart(0, q.p, q.q)];
     return { title: `Frage ${q.n}`, lead: '', plots: [], parts };
   }
   // "Fragen abfragen": the test questions one after another as practice tasks (question 7 as its parts a and b).
@@ -662,8 +726,10 @@
     const packCount = Math.max(1, Math.round(list.length / 4));
     return list.flatMap((q, index) => (q.kind === 'goal' ? [0, 1] : [0]).map(part => {
       const t = saTask(q, part);
-      if (t.answer.type === 'selfcheck') t.answer = { type: 'geoText', matches: sequenceChecks[q.n] };
-      t.solution = t.solution.flatMap(step => step.split('\n'));
+      if (t.answer.type === 'selfcheck') {
+        t.solution.unshift(t.answer.model);
+        t.answer = { type: 'geoText', matches: sequenceChecks[q.n] };
+      }
       return { lead: '', hints: [], solution: [], plots: [], ...t, kicker: q.kind === 'goal' ? `Frage ${q.n}${part ? 'b' : 'a'} · ${ptsText(part ? 2 : 3)}` : `Frage ${q.n} · ${ptsText(q.p)}`, gen: `${q.topic}-sa`, topic: q.topic, label: `Frage ${q.n}`, stage: 3, seed: 0, qn: q.n, pack: Math.floor(index * packCount / list.length) };
     }));
   }
@@ -674,5 +740,5 @@
     const tasks = list.map((q, n) => { const t = questionTask(q); return { ...t, parts: t.parts.map((p, i) => ({ ...p, id: `${n}-${i}`, label: String.fromCharCode(97 + i) })) }; });
     return { seed, size, tasks, points: tasks.flatMap(t => t.parts).reduce((s, p) => s + p.points, 0) };
   }
-  return { ...E_, buildTest, sequence, checkList, fold, Q, QBY, GOALS, PYR, BOOK_MISSING, TOPICS_OF: Object.fromEntries(TOPIC_IDS.map(t => [t, Q.filter(q => q.topic === t).map(q => q.n)])) };
+  return { ...E_, buildTest, sequence, testAnswer, bookAnswer, checkList, fold, Q, QBY, GOALS, PYR, BOOK_MISSING, TOPICS_OF: Object.fromEntries(TOPIC_IDS.map(t => [t, Q.filter(q => q.topic === t).map(q => q.n)])) };
 });
