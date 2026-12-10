@@ -26,6 +26,13 @@
   }
   M.types.list = { ...(M.types.list || {}), html: listHtml, mount: listMount };
 
+  M.types.geoText.html = (_task, pid) => `<textarea id="geo-${pid}-answer" class="qa-typed m-text" rows="3" placeholder="Deine Antwort …" aria-label="Deine Antwort"></textarea>`;
+  M.types.geoText.mount = (host, _answer, _pid, onChange, base) => {
+    const text = host.querySelector('textarea');
+    text.addEventListener('input', onChange);
+    return { ...base, read: () => text.value, lock() { text.readOnly = true; } };
+  };
+
   // ================= Labs =================
   // Maslow pyramid as in the book: five levels, labels can be hidden and revealed one by one (for the "Skizziere" question).
   // The two top levels are too narrow for their names: they show the number, the list next to the pyramid shows the name.
