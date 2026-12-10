@@ -421,10 +421,30 @@
       // o.seq: the course's own question list (course.sequence), asked one after another like a test, answered and graded right away.
       const list = o.seq ? course.sequence({ only: o.only, shuffle: o.shuffle }).map(task => ({ topic: task.topic, task })) : o.gen ? Array.from({ length: 5 }, () => ({ topic: E.genById(o.gen).topic, gen: o.gen })) : o.topic ? Array.from({ length: 8 }, () => ({ topic: o.topic })) : E.planMix(progress(), 8, Math.random, Date.now(), activeIds()).map(topic => ({ topic }));
       round = { plan: list, i: 0, used: [], results: [], right: 0, helped: 0, wrong: 0, extra: 0, title: o.seq ? (course.sequenceTitle || 'Abfragen') : o.gen ? E.genById(o.gen).label : o.topic ? topicById(o.topic).title : 'Gemischt üben', topic: o.topic || (o.gen ? E.genById(o.gen).topic : null), opts: o, start: Object.fromEntries(E.TOPIC_IDS.map(id => [id, score(id)])) };
+      if (list[0]?.task?.pack != null) {
+        const plans = [];
+        for (const item of list) (plans[item.task.pack] ??= []).push(item);
+        round.pack = { plans, index: 0, missed: [], right: 0, retrying: false };
+        round.plan = plans[0];
+      }
       nextTask();
     }
     function nextTask() {
-      if (round.i >= round.plan.length) return roundResult();
+      if (round.i >= round.plan.length) {
+        const pack = round.pack;
+        if (!pack) return roundResult();
+        if (pack.missed.length) {
+          round.plan = pack.missed;
+          pack.missed = [];
+          pack.retrying = true;
+        } else {
+          if (pack.index + 1 >= pack.plans.length) return roundResult();
+          round.plan = pack.plans[++pack.index];
+          pack.right = 0;
+          pack.retrying = false;
+        }
+        round.i = 0;
+      }
       const item = round.plan[round.i], stage = item.stage || M.stageFor(score(item.topic));
       const id = item.task ? item.task.gen : item.gen || E.pickGen(item.topic, stage, round.used).id, gen = E.genById(id);
       round.task = item.task || E.makeTask(id, Math.min(gen.max, Math.max(gen.min, stage)), Math.floor(Math.random() * 2 ** 31));
@@ -440,8 +460,10 @@
     }
     function drawTask() {
       const t = round.task, total = round.plan.length, percent = Math.round(round.i / total * 100), topic = topicById(t.topic);
+      const pack = round.pack;
+      const title = pack ? `Paket ${pack.index + 1} / ${pack.plans.length}${pack.retrying ? ' · Wiederholung' : ''}` : round.title;
       shell(round.opts.seq ? `${K}-seq` : `${K}-practice`, round.title);
-      $('#main').innerHTML = `<section class="learning-shell qa-shell m-shell"><div class="learning-top"><button class="back-link" data-action="m-exit">${icon('back')}Beenden</button><span class="learning-set-name">${esc(round.title)}</span><span class="qa-round-count">${round.i + 1} / ${total}</span></div><div class="round-progress" style="--steps:${total}"><div><strong>${esc(topic.title)}</strong><span>${round.right} richtig</span></div><div class="mini-progress"><span style="width:${percent}%"></span></div></div>
+      $('#main').innerHTML = `<section class="learning-shell qa-shell m-shell"><div class="learning-top"><button class="back-link" data-action="m-exit">${icon('back')}Beenden</button><span class="learning-set-name">${esc(title)}</span><span class="qa-round-count">${round.i + 1} / ${total}</span></div><div class="round-progress" style="--steps:${total}"><div><strong>${esc(topic.title)}</strong><span>${pack?.right ?? round.right} richtig</span></div><div class="mini-progress"><span style="width:${percent}%"></span></div></div>
         <article class="qa-card m-card" id="m-card"><div class="qa-card-meta"><span class="qa-chip">${esc(t.kicker || t.label)}</span><span class="qa-chip">${STAGES[t.stage]}</span>${round.item.retry ? '<span class="qa-chip again">Nochmal mit neuen Zahlen</span>' : ''}</div>${taskBody(t, 'main')}
         <div class="m-hints" id="m-hints"></div><div id="m-verdict"></div><div class="qa-reveal" id="m-reveal"><div class="qa-reveal-inner" id="m-reveal-inner"></div></div><div class="qa-card-actions m-actions" id="m-actions">${taskActions()}</div></article></section>`;
       live = mount($('#m-card'), t, 'main'); widgets.main = live;
@@ -475,14 +497,18 @@
     const blank = (a, res) => ({ ...res, fields: res.fields?.map(f => ({ ...f, state: 'wrong', msg: '' })), marks: (a.items || a.parts?.filter(p => typeof p !== 'string') || a.truth || []).map(() => false) });
     function solveTask() { if (!round || round.done) return; const a = round.task.answer, res = M.check(round.task, live.read()); if (!res.empty) live.show(res); finish(res.empty ? blank(a, res) : res, 0, true); }
     function finish(res, got, gaveUp = false) {
-      const t = round.task; round.done = true;
+      const t = round.task, pack = round.pack; round.done = true;
       live.lock(); live.final(res);
       M.applyResult(progress(), t.topic, got, t.stage); countAnswer(); save();
-      round.results.push({ topic: t.topic, label: t.label, got, qn: t.qn });
+      if (!pack || got >= 1) round.results.push({ topic: t.topic, label: t.label, got, qn: t.qn });
+      if (pack) {
+        if (got >= 1) pack.right++;
+        else pack.missed.push(round.item);
+      }
       if (got >= 1) round.right++; else if (got > 0) round.helped++; else round.wrong++;
       // The bar fills this task's segment right away: it grows, flashes green and bursts on a right answer, shakes red on a wrong one.
       const bar = document.querySelector('.round-progress');
-      if (bar) { bar.classList.remove('hit', 'miss'); void bar.offsetWidth; const fill = bar.querySelector('.mini-progress>span'); if (fill) fill.style.width = `${Math.min(100, (round.i + 1) / round.plan.length * 100)}%`; const n = bar.querySelector('div:first-child span'); if (n) n.textContent = `${round.right} richtig`; if (got >= 1) bar.classList.add('hit'); else if (got === 0 && !gaveUp) bar.classList.add('miss'); }
+      if (bar) { bar.classList.remove('hit', 'miss'); void bar.offsetWidth; const fill = bar.querySelector('.mini-progress>span'); if (fill) fill.style.width = `${Math.min(100, (round.i + 1) / round.plan.length * 100)}%`; const n = bar.querySelector('div:first-child span'); if (n) n.textContent = `${pack?.right ?? round.right} richtig`; if (got >= 1) bar.classList.add('hit'); else if (got === 0 && !gaveUp) bar.classList.add('miss'); }
       if (got < 1 && !round.opts.seq && round.extra < 3 && !round.item.retry && round.task.answer.type !== 'selfcheck') { round.extra++; round.plan.splice(Math.min(round.i + 3, round.plan.length), 0, { topic: t.topic, gen: t.gen, retry: true, stage: Math.max(1, t.stage - (got > 0 ? 0 : 1)) }); }
       // The booking widget already shows the right booking, so it is not repeated in the solution.
       const steps = (t.solution || []).filter(x => !(x?.booking && t.answer.type === 'booking') && !(x?.code && t.answer.type === 'code')), take = t.takeaway;
@@ -493,14 +519,22 @@
       else verdict('bad', 'Diesmal nicht.', res.msgs || []);
       $('#m-reveal-inner').innerHTML = steps.length || take ? `<div class="qa-solution"><div class="qa-solution-label">${icon('book')}${round.opts.seq ? 'Musterlösung' : 'Lösungsweg'}</div><ol class="m-steps">${steps.map((s, i) => `<li style="--i:${i}">${typeof s === 'object' ? stepHtml(s) : rich(s)}</li>`).join('')}</ol>${take ? `<p class="m-take">${rich(take)}</p>` : ''}</div>` : '';
       if (t.showPlot && t.plots?.[0]) { const svg = $('#m-card [data-plot="0"] svg'), dyn = svg?.querySelector('.m-dyn'); if (dyn && t.answer.type !== 'pick') dyn.innerHTML = extrasSvg(frameOf(svg, t.plots[0]), t.plots[0], t.showPlot, dyn.dataset.clip); }
-      $('#m-actions').innerHTML = `<div class="m-side"></div><button class="button primary" data-action="m-next">${round.i + 1 >= round.plan.length ? 'Ergebnis ansehen' : 'Weiter'} ${icon('arrow')}</button>`;
+      let nextLabel = 'Weiter';
+      if (round.i + 1 >= round.plan.length) {
+        if (pack?.missed.length) nextLabel = 'Offene Fragen wiederholen';
+        else if (pack && pack.index + 1 < pack.plans.length) nextLabel = 'Nächstes Paket';
+        else nextLabel = 'Ergebnis ansehen';
+      }
+      $('#m-actions').innerHTML = `<div class="m-side"></div><button class="button primary" data-action="m-next">${nextLabel} ${icon('arrow')}</button>`;
       requestAnimationFrame(() => $('#m-reveal')?.classList.add('open'));
       if (fine()) $('#m-actions .button')?.focus({ preventScroll: true });
       setTimeout(() => $('#m-actions')?.scrollIntoView?.({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }), 420);
     }
     function advance() {
       if (!round?.done) return;
-      const go = () => { round.i++; nextTask(); }, card = $('#m-card');
+      const current = round, card = $('#m-card');
+      round.done = false;
+      const go = () => { if (round !== current) return; round.i++; nextTask(); };
       if (reduced() || typeof card?.animate !== 'function') return go();
       card.animate([{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'translateX(-36px) scale(.975)', filter: 'blur(4px)' }], { duration: 210, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished.then(go, go);
     }
@@ -509,8 +543,9 @@
       const missed = r.opts.seq ? [...new Set(r.results.filter(x => x.got < 1 && x.qn).map(x => x.qn))] : [];
       const repeat = r.opts.seq ? `data-action="m-seq"${r.opts.shuffle ? ' data-order="mix"' : ''}` : r.opts.gen ? `data-action="m-gen" data-gen="${r.opts.gen}"` : r.opts.topic ? `data-action="m-start" data-topic="${r.opts.topic}"` : 'data-action="m-mix"';
       leave(); shell(r.opts.seq ? `${K}-seq` : `${K}-practice`, 'Ergebnis');
-      $('#main').innerHTML = `<section class="result-page"><div class="result-icon">${icon('check')}<span>✦</span></div><h1>Runde geschafft<span class="blue-dot">.</span></h1><p>${r.opts.seq ? (missed.length ? `${missed.length} ${missed.length === 1 ? 'Frage war' : 'Fragen waren'} noch nicht ganz richtig. Frag genau die gleich nochmal ab.` : 'Alle Fragen richtig. Jetzt den ganzen Test simulieren.') : r.wrong ? 'Die Fehler kamen mit neuen Zahlen nochmal. Genau das bringt am meisten.' : 'Sauber gelöst. Mach als Nächstes eine gemischte Runde oder den Test.'}</p><div class="result-stats"><div><strong>${r.right}</strong><span>richtig</span></div><div><strong>${r.helped}</strong><span>mit Hilfe</span></div><div><strong>${r.wrong}</strong><span>falsch</span></div></div>
-        <div class="result-review qa-review"><h3>Dein Stand</h3>${touched.map(id => `<div><span>${esc(topicById(id).title)}</span>${levelChip(id)}<strong class="m-delta">${r.start[id]}% → ${score(id)}%</strong></div>`).join('')}</div>${weak.length ? `<div class="result-review qa-review"><h3>Noch einmal anschauen</h3>${weak.map(x => `<div><span>${esc(x.label)}</span><span class="m-muted">${esc(topicById(x.topic).title)}</span></div>`).join('')}</div>` : '<div class="perfect-note">Alles auf Anhieb richtig.</div>'}
+      const summary = r.pack ? `Du hast alle Fragen in ${r.pack.plans.length === 1 ? 'diesem Paket' : `allen ${r.pack.plans.length} Paketen`} richtig beantwortet.` : r.opts.seq ? (missed.length ? `${missed.length} ${missed.length === 1 ? 'Frage war' : 'Fragen waren'} noch nicht ganz richtig. Frag genau die gleich nochmal ab.` : 'Alle Fragen richtig. Jetzt den ganzen Test simulieren.') : r.wrong ? 'Die Fehler kamen mit neuen Zahlen nochmal. Genau das bringt am meisten.' : 'Sauber gelöst. Mach als Nächstes eine gemischte Runde oder den Test.';
+      $('#main').innerHTML = `<section class="result-page"><div class="result-icon">${icon('check')}<span>✦</span></div><h1>Runde geschafft<span class="blue-dot">.</span></h1><p>${summary}</p><div class="result-stats"><div><strong>${r.right}</strong><span>richtig</span></div>${r.pack ? '' : `<div><strong>${r.helped}</strong><span>mit Hilfe</span></div>`}<div><strong>${r.wrong}</strong><span>${r.pack ? 'Fehlversuche' : 'falsch'}</span></div></div>
+        <div class="result-review qa-review"><h3>Dein Stand</h3>${touched.map(id => `<div><span>${esc(topicById(id).title)}</span>${levelChip(id)}<strong class="m-delta">${r.start[id]}% → ${score(id)}%</strong></div>`).join('')}</div>${weak.length ? `<div class="result-review qa-review"><h3>Noch einmal anschauen</h3>${weak.map(x => `<div><span>${esc(x.label)}</span><span class="m-muted">${esc(topicById(x.topic).title)}</span></div>`).join('')}</div>` : r.wrong ? '' : '<div class="perfect-note">Alles auf Anhieb richtig.</div>'}
         <div class="result-actions">${missed.length ? `<button class="button primary" data-action="m-seq" data-only="${missed.join(',')}">Nur die falschen (${missed.length}) ${icon('arrow')}</button><button class="button secondary" ${repeat}>Alle nochmal</button>` : `<button class="button primary" ${repeat}>Nochmal ${icon('arrow')}</button>`}<button class="button secondary" data-action="m-test">Test simulieren</button><button class="text-button" data-action="m-home">Zur Übersicht</button></div></section>`;
     }
 

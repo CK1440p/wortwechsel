@@ -26,6 +26,7 @@ function rightAnswer(t) {
   if (a.type === 'tf') return a.items.map(i => i.truth);
   if (a.type === 'cloze') return a.parts.filter(p => typeof p !== 'string').map(p => p.correct);
   if (a.type === 'selfcheck') return { ticks: a.checklist.length };
+  if (a.type === 'geoText') return G.QBY[t.qn].model;
   throw new Error(a.type);
 }
 function texts(t) {
@@ -170,8 +171,15 @@ test('geo sequence: the test questions in order, 7 as a and b, only-the-missed a
   assert.match(all[6].kicker, /Frage 7a/); assert.match(all[7].kicker, /Frage 7b/);
   for (const t of all) { assert.ok(t.ask && t.answer && t.topic && G.genById(t.gen), `task ${t.qn}`); assert.equal(t.stage, 3); }
   assert.deepEqual(G.sequence({ only: [28, 3] }).map(t => t.qn), [3, 28], 'only keeps the sheet order');
-  const mixed = G.sequence({ shuffle: true }, () => 0.42).map(t => t.qn);
-  assert.deepEqual([...mixed].sort((x, y) => x - y), all.map(t => t.qn)); assert.notDeepEqual(mixed, all.map(t => t.qn));
+  const mixed = G.sequence({ shuffle: true }, () => 0.42);
+  const ids = mixed.map(t => t.qn);
+  assert.deepEqual([...ids].sort((x, y) => x - y), all.map(t => t.qn)); assert.notDeepEqual(ids, all.map(t => t.qn));
+  for (const tasks of [all, mixed]) {
+    const sizes = Array.from({ length: 7 }, (_, pack) => tasks.filter(t => t.pack === pack).length).sort();
+    assert.deepEqual(sizes, [4, 4, 4, 4, 4, 4, 5]);
+    const [a, b] = tasks.filter(t => t.qn === 7);
+    assert.equal(a.pack, b.pack);
+  }
 });
 test('Geo marks free-text answers against the key ideas of each question', () => {
   const answers = [
@@ -201,33 +209,56 @@ test('Geo marks free-text answers against the key ideas of each question', () =>
     assert.equal(M.check(task, '  ').empty, true, `empty answer ${n}`);
   });
 });
-test('Fragen abfragen: one question after the other, graded right away, then repeat only the missed ones', () => {
+test('Fragen abfragen: finish a pack only after getting each of its questions right', () => {
   const a = app();
   a.click('[data-subject="Geo"]'); a.click('#nav-geo-seq');
   assert.equal(a.$('#nav-geo-seq').classList.contains('active'), true);
-  assert.match(a.$('.qa-round-count').textContent, /1 \/ 29/); assert.match(a.$('.m-ask').textContent, /Maslowsche/);
-  for (let i = 0; i < 29; i++) {
-    const t = a.$('.m-ask').textContent, q = G.Q.find(x => t.includes(x.q));
-    assert.ok(q, `question shown: ${t}`);
+  const tasks = G.sequence();
+  const answer = (task, correct = true) => {
+    const { qn, kicker } = task;
+    assert.equal(a.$('.qa-card-meta .qa-chip').textContent, kicker);
     const fields = [...a.document.querySelectorAll('[data-answer="main"] .geo-field input')];
     if (fields.length) {
-      const values = q.n === 1 ? Object.values(listRight(q.answer())) : ['weiß ich nicht'];
+      const values = correct ? Object.values(rightAnswer(task)) : ['weiß ich nicht'];
       fields.forEach((input, j) => { input.value = values[j] || ''; a.fire(input, 'input'); });
     } else {
       const ta = a.$('[data-answer="main"] textarea');
-      ta.value = q.n === 2 ? 'Grundbedürfnisse wie Essen und Kleidung.' : 'weiß ich nicht';
+      ta.value = correct ? rightAnswer(task) : 'weiß ich nicht';
       a.fire(ta, 'input');
     }
     a.click('[data-action="m-check"]');
-    assert.equal(a.$('#m-verdict strong').textContent, q.n <= 2 ? 'Richtig.' : 'Falsch.');
+    assert.equal(a.$('#m-verdict strong').textContent, correct ? 'Richtig.' : 'Falsch.');
     assert.equal(a.$('[data-tick]'), null);
     assert.match(a.$('#m-reveal.open').textContent, /Musterlösung/);
-    if (q.n === 2) assert.match(a.$('#m-reveal').textContent, /Existenzbedürfnisse/);
-    a.click('[data-action="m-next"]');
+    if (qn === 2) assert.match(a.$('#m-reveal').textContent, /Existenzbedürfnisse/);
+  };
+  const next = () => a.click('[data-action="m-next"]');
+  const count = () => a.$('.qa-round-count').textContent;
+  const title = () => a.$('.learning-set-name').textContent;
+  const nextLabel = () => a.$('[data-action="m-next"]').textContent.trim();
+
+  assert.equal(title(), 'Paket 1 / 7');
+  assert.equal(count(), '1 / 4');
+  for (const task of tasks.slice(0, 4)) {
+    answer(task, task.qn === 1 || task.qn === 3);
+    if (task.qn === 4) assert.equal(nextLabel(), 'Offene Fragen wiederholen');
+    next();
   }
-  assert.match(a.text(), /Runde geschafft/);
-  const only = a.$('[data-action="m-seq"][data-only]'); assert.ok(only, 'repeat-the-missed button');
-  assert.equal(only.dataset.only.split(',').length, 26, 'questions 1 and 2 were right, 7 counts once');
-  a.click(only); assert.match(a.$('.qa-round-count').textContent, /1 \/ 27/); assert.match(a.$('.m-ask').textContent, /Wirtschaftlichkeit/);
+  assert.equal(title(), 'Paket 1 / 7 · Wiederholung');
+  assert.equal(count(), '1 / 2');
+  answer(tasks[1]); next();
+  answer(tasks[3], false); next();
+  assert.equal(title(), 'Paket 1 / 7 · Wiederholung');
+  assert.equal(count(), '1 / 1');
+  answer(tasks[3]);
+  assert.equal(nextLabel(), 'Nächstes Paket');
+  next();
+  assert.equal(title(), 'Paket 2 / 7');
+  assert.equal(count(), '1 / 5');
+
+  for (const task of tasks.slice(4)) { answer(task); next(); }
+  assert.match(a.text(), /Runde geschafft.*allen 7 Paketen/);
+  const stats = [...a.document.querySelectorAll('.result-stats > div')].map(el => el.textContent);
+  assert.deepEqual(stats, ['29richtig', '3Fehlversuche']);
   assert.ok(a.data().geo.topics.basics.seen > 0);
 });
