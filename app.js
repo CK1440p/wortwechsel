@@ -122,7 +122,7 @@
     document.querySelectorAll('.nav-item[data-view]').forEach(el => el.classList.toggle('active', view === el.dataset.view || (el.dataset.view === 'catalogs' && view === 'catalog') || view === `${el.dataset.view}-topic`));
     $('#nav-rw-trainer').classList.toggle('active', view === 'rw-trainer');
     $('#nav-rw-drill')?.classList.toggle('active', view === 'rw-drill');
-    for (const K of ['math', 'rw', 'bwp', 'en', 'info', 'twa', 'geo']) for (const part of ['mix', 'test', 'formulas']) $(`#nav-${K}-${part}`)?.classList.toggle('active', view === `${K}-${part === 'mix' ? 'practice' : part}`);
+    for (const K of ['math', 'rw', 'bwp', 'en', 'info', 'twa', 'geo']) for (const part of ['mix', 'seq', 'test', 'formulas']) $(`#nav-${K}-${part}`)?.classList.toggle('active', view === `${K}-${part === 'mix' ? 'practice' : part}`);
     $('#nav-practice').classList.toggle('active', view === 'learn');
     $('#nav-qa-learn').classList.toggle('active', view === 'qa-learn');
     $('#nav-qa-test').classList.toggle('active', view === 'qa-test');

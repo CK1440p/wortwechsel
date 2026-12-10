@@ -587,6 +587,16 @@
       : [{ points: q.p, ask: q.q, answer: saAnswer(q), solution: [q.model, ...(q.note ? [`**Hinweis:** ${q.note}`] : []), pageText(q)].filter(Boolean) }];
     return { title: `Frage ${q.n}`, lead: '', plots: [], parts };
   }
+  // "Fragen abfragen": the test questions one after another as practice tasks (question 7 as its parts a and b).
+  // o.only = question numbers to repeat (the missed ones), o.shuffle = random order instead of 1–28.
+  function sequence(o = {}, random = Math.random) {
+    let list = Q.filter(q => !o.only?.length || o.only.includes(q.n));
+    if (o.shuffle) list = makeRng(Math.floor(random() * 2 ** 31)).shuffle(list);
+    return list.flatMap(q => (q.kind === 'goal' ? [0, 1] : [0]).map(part => {
+      const t = saTask(q, part);
+      return { lead: '', hints: [], solution: [], plots: [], ...t, kicker: q.kind === 'goal' ? `Frage ${q.n}${part ? 'b' : 'a'} · ${ptsText(part ? 2 : 3)}` : `Frage ${q.n} · ${ptsText(q.p)}`, gen: `${q.topic}-sa`, topic: q.topic, label: `Frage ${q.n}`, stage: 3, seed: 0, qn: q.n };
+    }));
+  }
   function buildTest(seed, size = 'full') {
     const r = makeRng(seed);
     const pick = size === 'short' ? r.sample(Q, 7) : size === 'half' ? r.sample(Q, 14) : Q;
@@ -594,5 +604,5 @@
     const tasks = list.map((q, n) => { const t = questionTask(q); return { ...t, parts: t.parts.map((p, i) => ({ ...p, id: `${n}-${i}`, label: String.fromCharCode(97 + i) })) }; });
     return { seed, size, tasks, points: tasks.flatMap(t => t.parts).reduce((s, p) => s + p.points, 0) };
   }
-  return { ...E_, buildTest, checkList, fold, Q, QBY, GOALS, PYR, BOOK_MISSING, TOPICS_OF: Object.fromEntries(TOPIC_IDS.map(t => [t, Q.filter(q => q.topic === t).map(q => q.n)])) };
+  return { ...E_, buildTest, sequence, checkList, fold, Q, QBY, GOALS, PYR, BOOK_MISSING, TOPICS_OF: Object.fromEntries(TOPIC_IDS.map(t => [t, Q.filter(q => q.topic === t).map(q => q.n)])) };
 });

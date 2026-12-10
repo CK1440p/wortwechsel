@@ -60,3 +60,5 @@
   .geo-pyr-wrap,.geo-el-grid{grid-template-columns:1fr}
   .geo-list .m-field,.geo-list .m-field.geo-num{grid-template-columns:1fr}
 }
+/* "Fragen abfragen" start buttons above the question catalogue */
+.geo-seq-start{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 22px}.geo-seq-start .button{margin:0}
