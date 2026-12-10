@@ -23,7 +23,7 @@
   let frame = 0;
   document.addEventListener('pointermove', e => {
     if (reduced() || e.pointerType !== 'mouse') return;
-    const card = e.target.closest('.set-card, .focus-card');
+    const card = e.target.closest?.('.set-card, .focus-card');
     if (!card || frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0; if (!card.isConnected) return;
@@ -36,12 +36,12 @@
     });
   });
   document.addEventListener('pointerout', e => {
-    const card = e.target.closest('.set-card, .focus-card');
+    const card = e.target.closest?.('.set-card, .focus-card');
     if (card && !card.contains(e.relatedTarget)) { card.style.setProperty('--rx','0deg'); card.style.setProperty('--ry','0deg'); }
   });
   document.addEventListener('click', e => {
     if (reduced()) return;
-    const button = e.target.closest('.button, .choice-button, .round-button, .new-set-card');
+    const button = e.target.closest?.('.button, .choice-button, .round-button, .new-set-card');
     if (!button || button.disabled || !button.animate) return;
     button.animate([{scale:'.96'}, {scale:'1'}], {duration:300,easing:'cubic-bezier(.2,1.7,.4,1)'});
   });

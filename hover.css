@@ -12,9 +12,9 @@
     translate:var(--mgx,0px) var(--mgy,0px);
     transition:background-color .35s var(--glide),color .3s,border-color .35s,box-shadow .5s var(--glide),transform .55s var(--snap),translate .8s var(--snap),scale .35s var(--snap),filter .3s,--spot .45s var(--glide)}
   html[data-theme] body :is(.button,.icon-button,.round-button,.account-button,.qa-filter-chip,.qa-stepper button,.accent-keys button).is-magnet{transition:background-color .35s var(--glide),color .3s,border-color .35s,box-shadow .5s var(--glide),transform .55s var(--snap),translate .16s linear,scale .35s var(--snap),filter .3s,--spot .45s var(--glide)}
-  /* Content drifts a little further than the button itself: a quiet parallax. */
-  :is(.button,.icon-button,.round-button,.account-button)>:is(.icon,span,svg){translate:calc(var(--mgx,0px) * .45) calc(var(--mgy,0px) * .45);transition:translate .8s var(--snap),transform .5s var(--snap)}
-  :is(.button,.icon-button,.round-button,.account-button).is-magnet>:is(.icon,span,svg){transition:translate .16s linear,transform .5s var(--snap)}
+  /* Content moves exactly with its button. (A former extra pull on .icon/span/svg children moved icons 1.45x while bare
+     text moved 1x, so icon and label drifted apart.) Only the deliberate hover poses below transform icons. */
+  :is(.button,.icon-button,.round-button,.account-button)>:is(.icon,span,svg){transition:transform .5s var(--snap)}
 
   /* ---------- Spotlight fill on light buttons and chips ---------- */
   html[data-theme] body :is(.button.secondary,.button.ghost,.icon-button,.round-button,.qa-filter-chip:not([aria-pressed="true"]),.accent-keys button,.qa-stepper button,.account-button)::before{
@@ -66,7 +66,7 @@
   html[data-theme] body .choice-button:not(:disabled):hover .choice-key{transform:scale(1.15) rotate(-6deg);background:var(--spot-color);color:#fff;border-color:transparent}
   .choice-key{transition:transform .5s var(--snap),background .3s,color .3s}
   html[data-theme] body .qa-item:hover{transform:translateY(-2px)}
-  html[data-theme] body .qa-test-item,.m-rule,.m-tf-row,.m-zone,.tr-how article:hover{border-color:color-mix(in srgb,var(--spot-color) 30%,var(--border))}
+  html[data-theme] body :is(.qa-test-item,.m-rule,.m-tf-row,.m-zone,.tr-how article):hover{border-color:color-mix(in srgb,var(--spot-color) 30%,var(--border))}
   html[data-theme] body .progress-card:hover{transform:translateY(-3px)}
   html[data-theme] body .flashcard:hover{transform:translateY(-4px) scale(1.01)}
 
