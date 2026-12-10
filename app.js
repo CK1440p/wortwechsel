@@ -526,11 +526,12 @@
     const key = list.join('\n');
     if (el.dataset.key !== key) {
       el.dataset.key = key; el.classList.toggle('many', list.length > 2);
-      el.innerHTML = `<span class="subject-thumb" aria-hidden="true"></span>${list.map(s => `<button type="button" class="subject-tab" role="tab" data-subject="${esc(s)}" title="${esc(s)}"><span class="subject-emoji" aria-hidden="true">${esc(subjectEmoji(s))}</span><span class="subject-name">${esc(s)}</span></button>`).join('')}`;
+      el.innerHTML = `<span class="subject-thumb" aria-hidden="true"></span>${list.map(s => `<button type="button" class="subject-tab" role="tab" data-subject="${esc(s)}" title="${esc(s)}"><span class="subject-emoji" aria-hidden="true">${esc(subjectEmoji(s))}</span><span class="subject-name">${esc(s)}</span><span class="subject-fold" aria-hidden="true"><span class="subject-more">+${list.length - 1}</span><svg class="subject-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>`).join('')}`;
       el.querySelectorAll('.subject-tab').forEach(tab => tab.setAttribute('aria-selected', String(sameSubject(tab.dataset.subject, subject))));
-      moveSubjectThumb(true);
+      setSubjectsOpen(subjectsOpen, true);
     } else {
       el.querySelectorAll('.subject-tab').forEach(tab => tab.setAttribute('aria-selected', String(sameSubject(tab.dataset.subject, subject))));
+      setSubjectsOpen(subjectsOpen, true, true);
       moveSubjectThumb();
     }
     const vocab = sameSubject(subject, VOCAB), math = sameSubject(subject, MATH), rw = sameSubject(subject, RW), bwp = sameSubject(subject, BWP), en = !!window.WWEnCourse && sameSubject(subject, EN), info = !!window.WWInfoCourse && sameSubject(subject, INFO), twa = !!window.WWTwaCourse && sameSubject(subject, TWA), geo = !!window.WWGeoCourse && sameSubject(subject, GEO);
@@ -559,6 +560,41 @@
     thumb.style.transform = `translate(${active.offsetLeft || 0}px, ${active.offsetTop || 0}px)`;
     thumb.style.width = `${active.offsetWidth || 0}px`; thumb.style.height = `${active.offsetHeight || 0}px`;
     if (instant) { void thumb.offsetWidth; thumb.style.transition = ''; }
+  }
+  // The subject list folds down to the active subject (sidebar wider than 540 px; the phone header keeps its scrolling row).
+  // Opening ripples outward from the active tab, closing folds every tab toward it like paper; --dl is each tab's delay.
+  const SUBJECTS_OPEN_KEY = 'wortwechsel.subjectsOpen';
+  let subjectsOpen = false; try { subjectsOpen = localStorage.getItem(SUBJECTS_OPEN_KEY) === '1'; } catch {}
+  const foldable = () => !!window.matchMedia?.('(min-width: 541px)').matches;
+  window.matchMedia?.('(min-width: 541px)').addEventListener?.('change', () => setSubjectsOpen(subjectsOpen, true));
+  let foldTimer = 0, foldFrame = 0;
+  function setSubjectsOpen(open, instant = false, keepState = false) {
+    const el = $('#subject-switch'); if (!el?.classList) return;
+    subjectsOpen = !!open; const want = subjectsOpen || !foldable();
+    const tabs = [...el.querySelectorAll('.subject-tab')], ai = Math.max(0, tabs.findIndex(t => t.getAttribute('aria-selected') === 'true'));
+    const far = Math.max(1, ...tabs.map((_, i) => Math.abs(i - ai)));
+    tabs.forEach((t, i) => {
+      const d = Math.abs(i - ai);
+      t.style?.setProperty?.('--fold-dir', i < ai ? '-1' : '1');
+      t.style?.setProperty?.('--dl', `${want ? Math.max(0, d - 1) * 38 : (far - d) * 26}ms`);
+      if (i === ai && foldable()) t.setAttribute('aria-expanded', String(want)); else t.removeAttribute('aria-expanded');
+    });
+    if (keepState || el.classList.contains('collapsed') === !want) return;
+    if (!instant) { try { localStorage.setItem(SUBJECTS_OPEN_KEY, subjectsOpen ? '1' : '0'); } catch {} }
+    clearTimeout(foldTimer); window.cancelAnimationFrame?.(foldFrame);
+    if (instant || reduced() || !window.requestAnimationFrame) {
+      el.classList.add('fold-instant'); el.classList.toggle('collapsed', !want); el.classList.remove('opening', 'closing');
+      void el.offsetWidth; el.classList.remove('fold-instant'); moveSubjectThumb(true); return;
+    }
+    el.classList.remove('opening', 'closing'); void el.offsetWidth;
+    el.classList.toggle('collapsed', !want); el.classList.add(want ? 'opening' : 'closing');
+    // The active tab moves while its neighbours fold, so the thumb follows it frame by frame instead of springing behind.
+    const thumb = el.querySelector('.subject-thumb'), t0 = performance.now(), span = 900 + far * 38;
+    if (thumb?.style) thumb.style.transition = 'none';
+    const follow = () => { moveSubjectThumb(); if (performance.now() - t0 < span) foldFrame = window.requestAnimationFrame(follow); else if (thumb?.style) thumb.style.transition = ''; };
+    foldFrame = window.requestAnimationFrame(follow);
+    // Safety net: if frames were throttled (background tab), the thumb springs to its final place once everything has settled.
+    foldTimer = setTimeout(() => { el.classList.remove('opening', 'closing'); if (thumb?.style) thumb.style.transition = ''; moveSubjectThumb(); }, span + 200);
   }
   // Fades the page out, swaps it, and lets the new page settle in. Without animation support it just swaps.
   function transition(fn) {
@@ -1064,7 +1100,14 @@
   function appForSubject(name = subject) { return courseApps.find(a => sameSubject(a.course.subject, name)); }
   document.addEventListener('click', e => {
     const close = e.target.closest('[data-close]'); if (close) return document.getElementById(close.dataset.close).close();
-    const tab = e.target.closest('[data-subject]'); if (tab) return switchSubject(tab.dataset.subject);
+    const tab = e.target.closest('[data-subject]');
+    if (subjectsOpen && foldable() && !e.target.closest('#subject-switch')) setSubjectsOpen(false);
+    if (tab) {
+      if (foldable() && sameSubject(tab.dataset.subject, subject)) return setSubjectsOpen(!subjectsOpen);
+      switchSubject(tab.dataset.subject);
+      if (foldable()) { clearTimeout(foldTimer); foldTimer = setTimeout(() => setSubjectsOpen(false), 420); }
+      return;
+    }
     const btn = e.target.closest('[data-action]'); if (!btn || btn.disabled) return;
     const action = btn.dataset.action;
     if (action.startsWith('t-')) return trainerApp.action(action, btn);
@@ -1179,6 +1222,7 @@
   $('#backup-btn').addEventListener('click', exportBackup);
   $('#top-settings').addEventListener('click', () => showSettings(view === 'learn' && !!session?.current));
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && subjectsOpen && foldable() && document.activeElement?.closest?.('#subject-switch')) { setSubjectsOpen(false); return; }
     if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]')) return;
     const input = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
     if (appForView(view)) return appForView(view).key(e, input);
