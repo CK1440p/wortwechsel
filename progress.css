@@ -27,17 +27,16 @@
 .round-progress .mini-progress>span::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:repeating-linear-gradient(-45deg,#ffffff2e 0 6px,transparent 6px 12px) 0 0/17px 17px;animation:bar-stripes .9s linear infinite;mix-blend-mode:overlay}
 @keyframes bar-stripes{to{background-position:17px 0}}
-/* head at the tip: a plain bright dot that breathes, no glow at rest */
-.round-progress .mini-progress>span::after{content:'';position:absolute;top:50%;right:-3px;width:16px;height:16px;margin-top:-8px;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,#fff 0 34%,color-mix(in srgb,var(--bar-d) 80%,#fff) 46%,transparent 70%);
-  animation:bar-head 1.8s ease-in-out infinite}
-@keyframes bar-head{50%{transform:scale(1.2)}}
+/* Tip: a soft light edge INSIDE the end of the fill (2026-12-10). The former 16 px breathing dot was taller than the
+   12 px bar and stuck out of it ("out of place"); the edge stays within the pill and only flares on a right answer. */
+.round-progress .mini-progress>span::after{content:'';position:absolute;top:2px;bottom:2px;right:2px;width:10px;border-radius:99px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#ffffffd9);opacity:.6;transform-origin:100% 50%}
 
 /* right answer: the glow comes on, the head bursts, the count pops – then everything calms down again */
 .round-progress.hit .mini-progress>span{animation:bar-shine 3.6s linear infinite,bar-glow 2.4s cubic-bezier(.22,1,.36,1)}
 @keyframes bar-glow{0%{box-shadow:inset 0 1px 0 #ffffff59}18%{box-shadow:inset 0 1px 0 #ffffff59,0 0 16px -1px var(--bar-a),0 0 34px -6px var(--bar-b),0 0 0 3px color-mix(in srgb,var(--bar-hit) 55%,transparent)}100%{box-shadow:inset 0 1px 0 #ffffff59}}
-.round-progress.hit .mini-progress>span::after{animation:bar-burst 2.4s cubic-bezier(.22,1,.36,1),bar-head 1.8s ease-in-out 2.4s infinite}
-@keyframes bar-burst{0%{transform:scale(1)}14%{transform:scale(2.4);background:radial-gradient(circle,#fff 0 30%,var(--bar-hit) 46%,transparent 72%);box-shadow:0 0 14px 3px color-mix(in srgb,var(--bar-d) 70%,transparent),0 0 30px 8px color-mix(in srgb,var(--bar-a) 45%,transparent)}40%{transform:scale(1.15);box-shadow:0 0 10px 2px color-mix(in srgb,var(--bar-d) 50%,transparent)}100%{transform:scale(1);box-shadow:none}}
+.round-progress.hit .mini-progress>span::after{animation:bar-edge 1.4s cubic-bezier(.22,1,.36,1)}
+@keyframes bar-edge{0%{opacity:.6;transform:scaleX(1)}16%{opacity:1;transform:scaleX(2.6)}100%{opacity:.6;transform:scaleX(1)}}
 .round-progress.hit>div:first-child span{display:inline-block;color:var(--bar-hit);animation:bar-count .6s cubic-bezier(.34,1.56,.64,1)}
 @keyframes bar-count{40%{transform:scale(1.35)}}
 /* wrong answer: short shake with a thin red ring, no glow */
