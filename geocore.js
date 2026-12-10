@@ -658,11 +658,13 @@
   function sequence(o = {}, random = Math.random) {
     let list = Q.filter(q => !o.only?.length || o.only.includes(q.n));
     if (o.shuffle) list = makeRng(Math.floor(random() * 2 ** 31)).shuffle(list);
-    return list.flatMap(q => (q.kind === 'goal' ? [0, 1] : [0]).map(part => {
+    // Number the packs before expanding question 7 so both parts stay together.
+    const packCount = Math.max(1, Math.round(list.length / 4));
+    return list.flatMap((q, index) => (q.kind === 'goal' ? [0, 1] : [0]).map(part => {
       const t = saTask(q, part);
       if (t.answer.type === 'selfcheck') t.answer = { type: 'geoText', matches: sequenceChecks[q.n] };
       t.solution = t.solution.flatMap(step => step.split('\n'));
-      return { lead: '', hints: [], solution: [], plots: [], ...t, kicker: q.kind === 'goal' ? `Frage ${q.n}${part ? 'b' : 'a'} · ${ptsText(part ? 2 : 3)}` : `Frage ${q.n} · ${ptsText(q.p)}`, gen: `${q.topic}-sa`, topic: q.topic, label: `Frage ${q.n}`, stage: 3, seed: 0, qn: q.n };
+      return { lead: '', hints: [], solution: [], plots: [], ...t, kicker: q.kind === 'goal' ? `Frage ${q.n}${part ? 'b' : 'a'} · ${ptsText(part ? 2 : 3)}` : `Frage ${q.n} · ${ptsText(q.p)}`, gen: `${q.topic}-sa`, topic: q.topic, label: `Frage ${q.n}`, stage: 3, seed: 0, qn: q.n, pack: Math.floor(index * packCount / list.length) };
     }));
   }
   function buildTest(seed, size = 'full') {
