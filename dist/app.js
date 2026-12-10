@@ -526,7 +526,7 @@
     const key = list.join('\n');
     if (el.dataset.key !== key) {
       el.dataset.key = key; el.classList.toggle('many', list.length > 2);
-      el.innerHTML = `<span class="subject-thumb" aria-hidden="true"></span>${list.map(s => `<button type="button" class="subject-tab" role="tab" data-subject="${esc(s)}" title="${esc(s)}"><span class="subject-emoji" aria-hidden="true">${esc(subjectEmoji(s))}</span><span class="subject-name">${esc(s)}</span><span class="subject-fold" aria-hidden="true"><span class="subject-more">+${list.length - 1}</span><svg class="subject-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>`).join('')}`;
+      el.innerHTML = `<span class="subject-goo" aria-hidden="true">${list.map(() => '<i></i>').join('')}</span><span class="subject-thumb" aria-hidden="true"></span>${list.map(s => `<button type="button" class="subject-tab" role="tab" data-subject="${esc(s)}" title="${esc(s)}"><span class="subject-emoji" aria-hidden="true">${esc(subjectEmoji(s))}</span><span class="subject-name">${esc(s)}</span><span class="subject-fold" aria-hidden="true"><span class="subject-more">+${list.length - 1}</span><svg class="subject-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>`).join('')}`;
       el.querySelectorAll('.subject-tab').forEach(tab => tab.setAttribute('aria-selected', String(sameSubject(tab.dataset.subject, subject))));
       setSubjectsOpen(subjectsOpen, true);
     } else {
@@ -562,40 +562,114 @@
     if (instant) { void thumb.offsetWidth; thumb.style.transition = ''; }
   }
   // The subject list folds down to the active subject (sidebar wider than 540 px; the phone header keeps its scrolling row).
-  // Opening ripples outward from the active tab, closing folds every tab toward it like paper; --dl is each tab's delay.
+  // Animation = FLIP: the layout jumps to its final state once, then only transform, opacity, clip-path and colours animate,
+  // timed by real springs (mass 1, stiffness k, damping c) sampled into CSS linear(). The tabs travel to and from the active
+  // subject as liquid: droplets in .subject-goo run through an SVG "goo" filter (#ww-goo in index.html) and merge like metaballs.
+  // Every animation is written for the opening direction; closing plays the same keyframes with direction: 'reverse'.
   const SUBJECTS_OPEN_KEY = 'wortwechsel.subjectsOpen';
   let subjectsOpen = false; try { subjectsOpen = localStorage.getItem(SUBJECTS_OPEN_KEY) === '1'; } catch {}
   const foldable = () => !!window.matchMedia?.('(min-width: 541px)').matches;
   window.matchMedia?.('(min-width: 541px)').addEventListener?.('change', () => setSubjectsOpen(subjectsOpen, true));
-  let foldTimer = 0;
+  let foldTimer = 0, fold = null;
+  const springs = {};
+  function spring(k, c) {
+    const key = k + '/' + c; if (springs[key]) return springs[key];
+    const dt = 1 / 240, pts = [0]; let x = 0, v = 0, t = 0;
+    while (t < 2.5) { v += (-k * (x - 1) - c * v) * dt; x += v * dt; t += dt; pts.push(x); if (t > 0.15 && Math.abs(1 - x) < 0.0008 && Math.abs(v) < 0.02) break; }
+    const n = Math.min(pts.length, 72), out = Array.from({ length: n }, (_, i) => +pts[Math.round(i * (pts.length - 1) / (n - 1))].toFixed(4)); out[n - 1] = 1;
+    const linear = !!window.CSS?.supports?.('transition-timing-function', 'linear(0, 1)');
+    return (springs[key] = { easing: linear ? `linear(${out.join(', ')})` : 'cubic-bezier(.22,1,.36,1)', duration: Math.round(t * 1000) });
+  }
   function setSubjectsOpen(open, instant = false, keepState = false) {
     const el = $('#subject-switch'); if (!el?.classList) return;
     subjectsOpen = !!open; const want = subjectsOpen || !foldable();
     const tabs = [...el.querySelectorAll('.subject-tab')], ai = Math.max(0, tabs.findIndex(t => t.getAttribute('aria-selected') === 'true'));
-    const far = Math.max(1, ...tabs.map((_, i) => Math.abs(i - ai)));
-    tabs.forEach((t, i) => {
-      const d = Math.abs(i - ai);
-      t.style?.setProperty?.('--fold-dir', i < ai ? '-1' : '1');
-      t.style?.setProperty?.('--dl', `${want ? Math.max(0, d - 1) * 38 : (far - d) * 26}ms`);
-      if (i === ai && foldable()) t.setAttribute('aria-expanded', String(want)); else t.removeAttribute('aria-expanded');
-    });
-    if (keepState || el.classList.contains('collapsed') === !want) return;
+    tabs.forEach((t, i) => { if (i === ai && foldable()) t.setAttribute('aria-expanded', String(want)); else t.removeAttribute('aria-expanded'); });
+    if (keepState) return;
+    if (fold) { if (fold.want !== want) { fold.want = want; fold.anims.forEach(x => x.reverse()); fold.settle(); } return; }
+    if (el.classList.contains('collapsed') === !want) return;
     if (!instant) { try { localStorage.setItem(SUBJECTS_OPEN_KEY, subjectsOpen ? '1' : '0'); } catch {} }
-    clearTimeout(foldTimer);
-    // The tabs animate to their exact height: a max-height above the real height would leave the animation idling (the "hanging").
-    // Measured from the text line because the folded active tab is taller (it morphs into a menu row); 18 px = 2 × 9 px tab padding.
-    const active = tabs[ai], line = Math.max(active?.querySelector('.subject-name')?.offsetHeight || 0, active?.querySelector('.subject-emoji')?.offsetHeight || 0);
-    if (line) el.style?.setProperty?.('--tab-h', `${line + 18}px`);
-    if (instant || reduced() || !window.requestAnimationFrame) {
-      el.classList.add('fold-instant'); el.classList.toggle('collapsed', !want); el.classList.remove('opening', 'closing');
-      void el.offsetWidth; el.classList.remove('fold-instant'); moveSubjectThumb(true); return;
+    if (instant || reduced() || !window.requestAnimationFrame || typeof el.animate !== 'function') {
+      el.classList.add('fold-instant'); el.classList.toggle('collapsed', !want); void el.offsetWidth; el.classList.remove('fold-instant'); moveSubjectThumb(true); return;
     }
-    // While folding, the active tab paints its own highlight (CSS) and the thumb waits hidden: no per-frame JavaScript.
-    el.classList.remove('opening', 'closing'); void el.offsetWidth;
-    el.classList.toggle('collapsed', !want); el.classList.add(want ? 'opening' : 'closing');
-    const span = want ? 820 + far * 38 : Math.max(620 + far * 26, 1000);
-    // Second look 300 ms later: if frames were throttled, a late layout change is caught by a short spring instead of a jump.
-    foldTimer = setTimeout(() => { moveSubjectThumb(true); el.classList.remove('opening', 'closing'); foldTimer = setTimeout(() => moveSubjectThumb(), 300); }, span);
+    foldAnimate(el, tabs, ai, want);
+  }
+  function foldAnimate(el, tabs, ai, want) {
+    const active = tabs[ai], thumb = el.querySelector('.subject-thumb'), goo = el.querySelector('.subject-goo'), nav = el.nextElementSibling;
+    const emoji = active.querySelector('.subject-emoji'), name = active.querySelector('.subject-name');
+    // Layout switches with transitions off; the flush makes the jump instant, so no CSS transition fires afterwards.
+    const setState = collapsed => { el.classList.add('fold-instant'); el.classList.toggle('collapsed', collapsed); void el.offsetWidth; el.classList.remove('fold-instant'); moveSubjectThumb(true); };
+    const snap = () => {
+      const sw = el.getBoundingClientRect(), local = n => { const r = n.getBoundingClientRect(); return { x: r.left - sw.left, y: r.top - sw.top, w: r.width, h: r.height }; };
+      const cs = getComputedStyle(el), as = getComputedStyle(active), ts = getComputedStyle(thumb);
+      return { sw, navY: nav ? nav.getBoundingClientRect().top : 0, act: local(active), emo: local(emoji), font: parseFloat(getComputedStyle(name || active).fontSize) || 13,
+        tabs: tabs.map(local), bg: cs.backgroundColor, ring: cs.boxShadow, rowBg: as.backgroundColor, rowRing: as.boxShadow, rowRadius: as.borderRadius,
+        th: { bg: ts.backgroundColor, shadow: ts.boxShadow, radius: ts.borderRadius } };
+    };
+    // Both end states are measured; while it runs the layout is always the open one.
+    let shut, open;
+    if (want) { shut = snap(); setState(false); open = snap(); } else { open = snap(); setState(true); shut = snap(); setState(false); }
+    el.classList.add(want ? 'opening' : 'closing');
+    const far = Math.max(1, ...tabs.map((_, i) => Math.abs(i - ai)));
+    const calm = spring(190, 27), bouncy = spring(230, 18), pop = spring(380, 17);
+    const anims = [], run = (node, frames, sp, delay = 0) => { if (!node?.animate) return; anims.push(node.animate(frames, { duration: sp.duration, easing: sp.easing, delay, fill: 'both', direction: want ? 'normal' : 'reverse' })); };
+    const px = n => `${Math.round(n * 10) / 10}px`;
+    // Box-shadow lists only interpolate entry by entry with the same inset flag; otherwise the browser flips them at 50 %.
+    const split = v => (!v || v === 'none' ? [] : v.split(/,(?![^(]*\))/).map(x => x.trim()));
+    const shadows = (a, b) => { const A = split(a), B = split(b), ins = l => l.filter(x => /inset/.test(x)), out = l => l.filter(x => !/inset/.test(x));
+      const pad = (l, n, inset) => [...l, ...Array(Math.max(0, n - l.length)).fill(`transparent 0px 0px 0px 0px${inset ? ' inset' : ''}`)];
+      const ni = Math.max(ins(A).length, ins(B).length), no = Math.max(out(A).length, out(B).length), join = l => l.join(', ') || 'none';
+      return [join([...pad(ins(A), ni, 1), ...pad(out(A), no, 0)]), join([...pad(ins(B), ni, 1), ...pad(out(B), no, 0)])]; };
+    // L = the folded row, expressed in the open layout: centred on the active tab, sized like the row.
+    const A = open.tabs[ai], L = { x: A.x + (A.w - shut.act.w) / 2, y: A.y + (A.h - shut.act.h) / 2, w: shut.act.w, h: shut.act.h };
+    const tx = shut.sw.left + shut.act.x - open.sw.left - L.x, ty = shut.sw.top + shut.act.y - open.sw.top - L.y;
+    const clip = r => `inset(${px(Math.max(0, r.y))} ${px(Math.max(0, open.sw.width - r.x - r.w))} ${px(Math.max(0, open.sw.height - r.y - r.h))} ${px(Math.max(0, r.x))} round ${r.round})`;
+    // The box: a window that starts as the folded row and grows over the whole list, then glows once.
+    const [ring0, ring1] = shadows(shut.ring, open.ring), [hi0, hi1] = shadows(shut.rowRing, open.th.shadow);
+    run(el, [{ transform: `translate(${px(tx)}, ${px(ty)})`, clipPath: clip({ ...L, round: shut.rowRadius }), backgroundColor: shut.bg, boxShadow: ring0 },
+      { backgroundColor: open.bg, offset: 0.55 },
+      { transform: 'translate(0px, 0px)', clipPath: clip({ x: 0, y: 0, w: open.sw.width, h: open.sw.height, round: '14px' }), backgroundColor: open.bg, boxShadow: ring1 }], calm);
+    if (nav) run(nav, [{ transform: `translateY(${px(shut.navY - open.navY)})` }, { transform: 'translateY(0px)' }], calm);
+    // The highlight morphs from the menu row into the tab highlight: place, size, fill, ring and corners.
+    const box = (r, bg, shadow, radius) => ({ transform: `translate(${px(r.x)}, ${px(r.y)})`, width: px(r.w), height: px(r.h), backgroundColor: bg, boxShadow: shadow, borderRadius: radius });
+    run(thumb, [{ ...box(L, shut.rowBg, hi0, shut.rowRadius), opacity: 1 }, { ...box(A, open.th.bg, hi1, open.th.radius), opacity: 1 }], calm);
+    // Active content: rides from its row position (bigger emoji, bigger text) into the tab; the emoji spins once on the way.
+    const dx = shut.sw.left + shut.emo.x - (open.sw.left + tx + open.emo.x), dy = shut.sw.top + shut.emo.y - (open.sw.top + ty + open.emo.y);
+    run(active, [{ transform: `translate(${px(dx)}, ${px(dy)})` }, { transform: 'translate(0px, 0px)' }], calm);
+    const es = shut.emo.h / open.emo.h || 1;
+    run(emoji, [{ transform: `scale(${es}) rotate(0deg)` }, { transform: 'scale(1.6) rotate(210deg)', offset: 0.42 }, { transform: 'scale(1) rotate(360deg)' }], bouncy);
+    if (name) run(name, [{ transform: `scale(${shut.font / open.font})` }, { transform: 'scale(1)' }], calm);
+    run(active.querySelector('.subject-chev'), [{ transform: 'rotate(0deg)' }, { transform: 'rotate(180deg)' }], bouncy);
+    run(active.querySelector('.subject-more'), [{ transform: 'none', opacity: 1 }, { transform: 'scale(.3) translateX(14px)', opacity: 0 }], calm);
+    // Liquid: a twin of the highlight plus one droplet per tab; the goo filter melts them together while they part.
+    const drops = goo ? [...goo.children] : [], place = (n, r) => { n.style.left = px(r.x); n.style.top = px(r.y); n.style.width = px(r.w); n.style.height = px(r.h); };
+    const twin = drops.pop();
+    if (twin) { place(twin, A); run(twin, [{ transform: `translate(${px(L.x - A.x)}, ${px(L.y - A.y)}) scale(${L.w / A.w}, ${L.h / A.h})`, opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: 'translate(0px, 0px) scale(1, 1)', opacity: 0 }], calm); }
+    let k = 0;
+    tabs.forEach((t, i) => {
+      if (i === ai) return;
+      const d = Math.abs(i - ai), r = open.tabs[i], dir = i < ai ? -1 : 1, fy = A.y + A.h / 2 - (r.y + r.h / 2);
+      const delay = want ? (d - 1) * 32 : (far - d) * 22;
+      run(t, [{ transform: `translateY(${px(fy)}) scale(.4) rotateX(${dir * 85}deg)`, opacity: 0, filter: 'blur(6px)' }, { opacity: 0, offset: 0.12 },
+        { transform: 'translateY(0px) scale(1) rotateX(0deg)', opacity: 1, filter: 'blur(0px)' }], bouncy, delay);
+      run(t.querySelector('.subject-emoji'), [{ transform: 'scale(0) rotate(-160deg)' }, { transform: 'scale(1) rotate(0deg)' }], pop, delay + 80);
+      run(t.querySelector('.subject-name'), [{ transform: 'translateX(-16px)', opacity: 0 }, { transform: 'translateX(0px)', opacity: 1 }], calm, delay + 120);
+      const drop = drops[k++]; if (!drop) return;
+      place(drop, r);
+      run(drop, [{ transform: `translateY(${px(fy)}) scale(.55, .8)`, opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: 'translateY(0px) scale(1, 1)', opacity: 0 }], bouncy, delay);
+    });
+    const settle = () => {
+      const token = fold.token = (fold.token || 0) + 1;
+      Promise.all(anims.map(x => x.finished)).then(() => {
+        if (!fold || fold.token !== token) return;
+        const keepOpen = fold.want; fold = null;
+        if (!keepOpen) setState(true);
+        anims.forEach(x => x.cancel());
+        el.classList.remove('opening', 'closing'); moveSubjectThumb(true);
+      }, () => {});
+    };
+    fold = { want, anims, settle };
+    settle();
   }
   // Fades the page out, swaps it, and lets the new page settle in. Without animation support it just swaps.
   function transition(fn) {
