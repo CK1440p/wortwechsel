@@ -567,7 +567,7 @@
   let subjectsOpen = false; try { subjectsOpen = localStorage.getItem(SUBJECTS_OPEN_KEY) === '1'; } catch {}
   const foldable = () => !!window.matchMedia?.('(min-width: 541px)').matches;
   window.matchMedia?.('(min-width: 541px)').addEventListener?.('change', () => setSubjectsOpen(subjectsOpen, true));
-  let foldTimer = 0, foldFrame = 0;
+  let foldTimer = 0;
   function setSubjectsOpen(open, instant = false, keepState = false) {
     const el = $('#subject-switch'); if (!el?.classList) return;
     subjectsOpen = !!open; const want = subjectsOpen || !foldable();
@@ -581,20 +581,21 @@
     });
     if (keepState || el.classList.contains('collapsed') === !want) return;
     if (!instant) { try { localStorage.setItem(SUBJECTS_OPEN_KEY, subjectsOpen ? '1' : '0'); } catch {} }
-    clearTimeout(foldTimer); window.cancelAnimationFrame?.(foldFrame);
+    clearTimeout(foldTimer);
+    // The tabs animate to their exact height: a max-height above the real height would leave the animation idling (the "hanging").
+    // Measured from the text line because the folded active tab is taller (it morphs into a menu row); 18 px = 2 × 9 px tab padding.
+    const active = tabs[ai], line = Math.max(active?.querySelector('.subject-name')?.offsetHeight || 0, active?.querySelector('.subject-emoji')?.offsetHeight || 0);
+    if (line) el.style?.setProperty?.('--tab-h', `${line + 18}px`);
     if (instant || reduced() || !window.requestAnimationFrame) {
       el.classList.add('fold-instant'); el.classList.toggle('collapsed', !want); el.classList.remove('opening', 'closing');
       void el.offsetWidth; el.classList.remove('fold-instant'); moveSubjectThumb(true); return;
     }
+    // While folding, the active tab paints its own highlight (CSS) and the thumb waits hidden: no per-frame JavaScript.
     el.classList.remove('opening', 'closing'); void el.offsetWidth;
     el.classList.toggle('collapsed', !want); el.classList.add(want ? 'opening' : 'closing');
-    // The active tab moves while its neighbours fold, so the thumb follows it frame by frame instead of springing behind.
-    const thumb = el.querySelector('.subject-thumb'), t0 = performance.now(), span = 900 + far * 38;
-    if (thumb?.style) thumb.style.transition = 'none';
-    const follow = () => { moveSubjectThumb(); if (performance.now() - t0 < span) foldFrame = window.requestAnimationFrame(follow); else if (thumb?.style) thumb.style.transition = ''; };
-    foldFrame = window.requestAnimationFrame(follow);
-    // Safety net: if frames were throttled (background tab), the thumb springs to its final place once everything has settled.
-    foldTimer = setTimeout(() => { el.classList.remove('opening', 'closing'); if (thumb?.style) thumb.style.transition = ''; moveSubjectThumb(); }, span + 200);
+    const span = want ? 820 + far * 38 : Math.max(620 + far * 26, 1000);
+    // Second look 300 ms later: if frames were throttled, a late layout change is caught by a short spring instead of a jump.
+    foldTimer = setTimeout(() => { moveSubjectThumb(true); el.classList.remove('opening', 'closing'); foldTimer = setTimeout(() => moveSubjectThumb(), 300); }, span);
   }
   // Fades the page out, swaps it, and lets the new page settle in. Without animation support it just swaps.
   function transition(fn) {
