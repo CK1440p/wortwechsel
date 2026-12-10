@@ -296,7 +296,10 @@ test('Fragen abfragen: finish a pack only after getting each of its questions ri
   assert.equal(count(), '1 / 4');
   for (const task of tasks.slice(0, 4)) {
     answer(task, task.qn === 1 || task.qn === 3);
-    if (task.qn === 4) assert.equal(nextLabel(), 'Offene Fragen wiederholen');
+    if (task.qn === 4) {
+      assert.equal(nextLabel(), 'Offene wiederholen (2)');
+      assert.equal(a.$('[data-action="m-next"][data-skip="1"]').textContent.trim(), 'Nächstes Paket');
+    }
     next();
   }
   assert.equal(title(), 'Paket 1 / 7 · Wiederholung');
@@ -316,4 +319,18 @@ test('Fragen abfragen: finish a pack only after getting each of its questions ri
   const stats = [...a.document.querySelectorAll('.result-stats > div')].map(el => el.textContent);
   assert.deepEqual(stats, ['29richtig', '3Fehlversuche']);
   assert.ok(a.data().geo.topics.basics.seen > 0);
+});
+
+test('Fragen abfragen: open questions never block the next pack', () => {
+  const a = app();
+  a.click('[data-subject="Geo"]'); a.click('#nav-geo-seq');
+  for (let i = 0; i < 4; i++) {
+    a.click('[data-action="m-solve"]');
+    if (i < 3) a.click('[data-action="m-next"]');
+  }
+  const skip = a.$('[data-action="m-next"][data-skip="1"]');
+  assert.equal(skip.textContent.trim(), 'Nächstes Paket');
+  a.click('[data-action="m-next"][data-skip="1"]');
+  assert.equal(a.$('.learning-set-name').textContent, 'Paket 2 / 7');
+  assert.equal(a.$('.qa-round-count').textContent, '1 / 5');
 });
