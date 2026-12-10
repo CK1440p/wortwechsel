@@ -157,6 +157,22 @@ test('theme defaults to dark and toggles persist without changing learning data'
   assert.equal(app(a.store).document.documentElement.dataset.theme, 'dark');
 });
 
+test('subjects: the sidebar list folds to the active subject, opens from it and folds again on an outside click', () => {
+  const a = app(); a.window.matchMedia = q => ({ matches: /min-width/.test(q) });
+  const sw = a.$('#subject-switch'), active = () => a.$('.subject-tab[aria-selected="true"]');
+  a.click(active()); a.click(active());
+  assert.equal(sw.classList.contains('collapsed'), true, 'second click on the active subject folds the list');
+  assert.equal(active().getAttribute('aria-expanded'), 'false');
+  assert.match(active().querySelector('.subject-more').textContent, /^\+\d+$/);
+  assert.equal(a.store.get('wortwechsel.subjectsOpen'), '0');
+  a.click(active());
+  assert.equal(sw.classList.contains('collapsed'), false); assert.equal(active().getAttribute('aria-expanded'), 'true');
+  a.click('#main');
+  assert.equal(sw.classList.contains('collapsed'), true, 'a click outside folds it');
+  a.click('[data-subject="Geschichte"]');
+  assert.equal(active().dataset.subject, 'Geschichte', 'a folded tab still switches the subject');
+});
+
 test('theme switch respects reduced motion while remaining functional', () => {
   const a = app(); let animations = 0;
   a.window.matchMedia = () => ({ matches: true });
