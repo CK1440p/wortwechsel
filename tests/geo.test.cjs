@@ -163,3 +163,37 @@ test('geo test simulation can be submitted and graded', () => {
   assert.match(a.text(), /Korrektur/);
   a.click('[data-action="m-exam-finish"]'); assert.equal(a.data().geo.test.runs, 1); assert.equal(a.data().twa.test.runs, 0);
 });
+test('geo sequence: the test questions in order, 7 as a and b, only-the-missed and shuffled variants', () => {
+  const all = G.sequence();
+  assert.equal(all.length, 29); assert.deepEqual([...new Set(all.map(t => t.qn))], G.Q.map(q => q.n));
+  assert.match(all[6].kicker, /Frage 7a/); assert.match(all[7].kicker, /Frage 7b/);
+  for (const t of all) { assert.ok(t.ask && t.answer && t.topic && G.genById(t.gen), `task ${t.qn}`); assert.equal(t.stage, 3); }
+  assert.deepEqual(G.sequence({ only: [28, 3] }).map(t => t.qn), [3, 28], 'only keeps the sheet order');
+  const mixed = G.sequence({ shuffle: true }, () => 0.42).map(t => t.qn);
+  assert.deepEqual([...mixed].sort((x, y) => x - y), all.map(t => t.qn)); assert.notDeepEqual(mixed, all.map(t => t.qn));
+});
+test('Fragen abfragen: one question after the other, graded right away, then repeat only the missed ones', () => {
+  const a = app();
+  a.click('[data-subject="Geo"]'); a.click('#nav-geo-seq');
+  assert.equal(a.$('#nav-geo-seq').classList.contains('active'), true);
+  assert.match(a.$('.qa-round-count').textContent, /1 \/ 29/); assert.match(a.$('.m-ask').textContent, /Maslowsche/);
+  let wrong = 0;
+  for (let i = 0; i < 29; i++) {
+    const t = a.$('.m-ask').textContent, q = G.Q.find(x => t.includes(x.q));
+    assert.ok(q, `question shown: ${t}`);
+    const fields = [...a.document.querySelectorAll('[data-answer="main"] .geo-field input')];
+    if (fields.length) {
+      if (q.n === 1) { const want = listRight(q.answer()); fields.forEach((inp, j) => { inp.value = Object.values(want)[j]; a.fire(inp, 'input'); }); a.click('[data-action="m-check"]'); assert.match(a.$('#m-verdict').textContent, /Richtig|Genau|Stimmt/); }
+      else { a.click('[data-action="m-solve"]'); wrong++; }
+    } else {
+      const ta = a.$('[data-answer="main"] textarea'); ta.value = 'weiß ich nicht'; a.fire(ta, 'input');
+      a.click('[data-action="m-check"]'); a.click('[data-action="m-check"]'); wrong++;
+    }
+    a.click('[data-action="m-next"]');
+  }
+  assert.match(a.text(), /Runde geschafft/);
+  const only = a.$('[data-action="m-seq"][data-only]'); assert.ok(only, 'repeat-the-missed button');
+  assert.equal(only.dataset.only.split(',').length, 27, 'question 1 was right, 7 counts once');
+  a.click(only); assert.match(a.$('.qa-round-count').textContent, /1 \/ 28/); assert.doesNotMatch(a.$('.m-ask').textContent, /Maslowsche/);
+  assert.ok(a.data().geo.topics.basics.seen > 0);
+});

@@ -117,11 +117,13 @@
   const cheatSheet = () => {
     const card = q => `<article class="geo-q${q.missing ? ' missing' : ''}"><header><span class="geo-qn">${q.n}</span><h3>${esc(q.q)}</h3><span class="geo-qp">${q.p} P.</span></header><div class="geo-qa">${lines(q.model)}</div>${q.note ? `<p class="geo-qnote">${rich(q.note)}</p>` : ''}<p class="geo-qsrc">${q.missing ? esc(G.BOOK_MISSING) : `Buch S. ${q.page}`}</p></article>`;
     const total = G.Q.reduce((s, q) => s + q.p, 0);
-    return `<section class="m-section"><h2>Alle ${G.Q.length} Testfragen · ${total} Punkte</h2><p class="geo-sheet-intro">Die Fragen stehen wortgleich wie auf dem Fragenblatt, die Antworten wie im Buch.</p><div class="geo-sheet">${G.Q.map(card).join('')}</div></section>`;
+    return `<section class="m-section"><h2>Alle ${G.Q.length} Testfragen · ${total} Punkte</h2><p class="geo-sheet-intro">Die Fragen stehen wortgleich wie auf dem Fragenblatt, die Antworten wie im Buch.</p><div class="geo-seq-start"><button class="button primary" data-action="m-seq">Der Reihe nach abfragen</button><button class="button secondary" data-action="m-seq" data-order="mix">Zufällige Reihenfolge</button></div><div class="geo-sheet">${G.Q.map(card).join('')}</div></section>`;
   };
 
   window.WWGeoCourse = {
     key: 'geo', subject: 'Geo', engine: G, topics: TOPICS, fig, art, cheatSheet, labs: LABS, sheetTitle: 'Alle Testfragen', focusClass: 'geo-focus',
+    // Fragen abfragen: all 28 questions one by one, answered and graded right away (math.js startRound({ seq })).
+    sequence: o => G.sequence(o), sequenceTitle: 'Testfragen abfragen', sequenceShort: 'Abfragen',
     line: `Volkswirtschaft · ${G.Q.length} Testfragen · ${TOPICS.length} Themen`, examTitle: 'WGV-Test',
     testIntro: 'Die echten Testfragen vom Fragenblatt mit ihren Punkten. Aufzählungen werden automatisch korrigiert, Erklärungen vergleichst du am Ende mit dem Buch und hakst die Punkte selbst ab.',
     testSizes: [['full', 28, 'Ganzer Test', 'alle 28 Fragen · 80 Punkte · etwa 50 Minuten'], ['half', 14, 'Halber Test', '14 zufällige Fragen · etwa 25 Minuten'], ['short', 7, 'Kurztest', '7 zufällige Fragen · etwa 12 Minuten']],
