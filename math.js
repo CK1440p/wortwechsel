@@ -424,7 +424,7 @@
       if (list[0]?.task?.pack != null) {
         const plans = [];
         for (const item of list) (plans[item.task.pack] ??= []).push(item);
-        round.pack = { plans, index: 0, missed: [], right: 0, retrying: false };
+        round.pack = { plans, index: 0, missed: [], skipped: [], right: 0, retrying: false };
         round.plan = plans[0];
       }
       nextTask();
@@ -519,34 +519,35 @@
       else verdict('bad', 'Diesmal nicht.', res.msgs || []);
       $('#m-reveal-inner').innerHTML = steps.length || take ? `<div class="qa-solution"><div class="qa-solution-label">${icon('book')}${round.opts.seq ? 'Musterlösung' : 'Lösungsweg'}</div><ol class="m-steps">${steps.map((s, i) => `<li style="--i:${i}">${typeof s === 'object' ? stepHtml(s) : rich(s)}</li>`).join('')}</ol>${take ? `<p class="m-take">${rich(take)}</p>` : ''}</div>` : '';
       if (t.showPlot && t.plots?.[0]) { const svg = $('#m-card [data-plot="0"] svg'), dyn = svg?.querySelector('.m-dyn'); if (dyn && t.answer.type !== 'pick') dyn.innerHTML = extrasSvg(frameOf(svg, t.plots[0]), t.plots[0], t.showPlot, dyn.dataset.clip); }
-      let nextLabel = 'Weiter';
-      if (round.i + 1 >= round.plan.length) {
-        if (pack?.missed.length) nextLabel = 'Offene Fragen wiederholen';
-        else if (pack && pack.index + 1 < pack.plans.length) nextLabel = 'Nächstes Paket';
-        else nextLabel = 'Ergebnis ansehen';
-      }
-      $('#m-actions').innerHTML = `<div class="m-side"></div><button class="button primary" data-action="m-next">${nextLabel} ${icon('arrow')}</button>`;
+      // End of a pack with open questions: both choices, so the open ones never block the next pack.
+      const atEnd = round.i + 1 >= round.plan.length, more = pack && pack.index + 1 < pack.plans.length;
+      let actions = `<button class="button primary" data-action="m-next">Weiter ${icon('arrow')}</button>`;
+      if (atEnd && pack?.missed.length) actions = `<button class="button secondary" data-action="m-next">Offene wiederholen (${pack.missed.length})</button><button class="button primary" data-action="m-next" data-skip="1">${more ? 'Nächstes Paket' : 'Ergebnis ansehen'} ${icon('arrow')}</button>`;
+      else if (atEnd) actions = `<button class="button primary" data-action="m-next">${more ? 'Nächstes Paket' : 'Ergebnis ansehen'} ${icon('arrow')}</button>`;
+      $('#m-actions').innerHTML = `<div class="m-side"></div>${actions}`;
       requestAnimationFrame(() => $('#m-reveal')?.classList.add('open'));
-      if (fine()) $('#m-actions .button')?.focus({ preventScroll: true });
+      if (fine()) $('#m-actions .button.primary')?.focus({ preventScroll: true });
       setTimeout(() => $('#m-actions')?.scrollIntoView?.({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }), 420);
     }
-    function advance() {
+    function advance(skip = false) {
       if (!round?.done) return;
       const current = round, card = $('#m-card');
       round.done = false;
+      // "Nächstes Paket" with open questions left: remember them for the result page and move on.
+      if (skip && round.pack?.missed.length) { round.pack.skipped.push(...round.pack.missed); round.pack.missed = []; }
       const go = () => { if (round !== current) return; round.i++; nextTask(); };
       if (reduced() || typeof card?.animate !== 'function') return go();
       card.animate([{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'translateX(-36px) scale(.975)', filter: 'blur(4px)' }], { duration: 210, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished.then(go, go);
     }
     function roundResult() {
       const r = round, weak = [...new Map(r.results.filter(x => x.got < 1).map(x => [x.label, x])).values()], touched = [...new Set(r.results.map(x => x.topic))];
-      const missed = r.opts.seq ? [...new Set(r.results.filter(x => x.got < 1 && x.qn).map(x => x.qn))] : [];
+      const missed = r.pack ? [...new Set(r.pack.skipped.map(x => x.task?.qn).filter(Boolean))] : r.opts.seq ? [...new Set(r.results.filter(x => x.got < 1 && x.qn).map(x => x.qn))] : [];
       const repeat = r.opts.seq ? `data-action="m-seq"${r.opts.shuffle ? ' data-order="mix"' : ''}` : r.opts.gen ? `data-action="m-gen" data-gen="${r.opts.gen}"` : r.opts.topic ? `data-action="m-start" data-topic="${r.opts.topic}"` : 'data-action="m-mix"';
       leave(); shell(r.opts.seq ? `${K}-seq` : `${K}-practice`, 'Ergebnis');
-      const summary = r.pack ? `Du hast alle Fragen in ${r.pack.plans.length === 1 ? 'diesem Paket' : `allen ${r.pack.plans.length} Paketen`} richtig beantwortet.` : r.opts.seq ? (missed.length ? `${missed.length} ${missed.length === 1 ? 'Frage war' : 'Fragen waren'} noch nicht ganz richtig. Frag genau die gleich nochmal ab.` : 'Alle Fragen richtig. Jetzt den ganzen Test simulieren.') : r.wrong ? 'Die Fehler kamen mit neuen Zahlen nochmal. Genau das bringt am meisten.' : 'Sauber gelöst. Mach als Nächstes eine gemischte Runde oder den Test.';
+      const summary = r.pack && missed.length ? `${missed.length} ${missed.length === 1 ? 'Frage hast' : 'Fragen hast'} du übersprungen. Frag genau die gleich nochmal ab.` : r.pack ? `Du hast alle Fragen in ${r.pack.plans.length === 1 ? 'diesem Paket' : `allen ${r.pack.plans.length} Paketen`} richtig beantwortet.` : r.opts.seq ? (missed.length ? `${missed.length} ${missed.length === 1 ? 'Frage war' : 'Fragen waren'} noch nicht ganz richtig. Frag genau die gleich nochmal ab.` : 'Alle Fragen richtig. Jetzt den ganzen Test simulieren.') : r.wrong ? 'Die Fehler kamen mit neuen Zahlen nochmal. Genau das bringt am meisten.' : 'Sauber gelöst. Mach als Nächstes eine gemischte Runde oder den Test.';
       $('#main').innerHTML = `<section class="result-page"><div class="result-icon">${icon('check')}<span>✦</span></div><h1>Runde geschafft<span class="blue-dot">.</span></h1><p>${summary}</p><div class="result-stats"><div><strong>${r.right}</strong><span>richtig</span></div>${r.pack ? '' : `<div><strong>${r.helped}</strong><span>mit Hilfe</span></div>`}<div><strong>${r.wrong}</strong><span>${r.pack ? 'Fehlversuche' : 'falsch'}</span></div></div>
         <div class="result-review qa-review"><h3>Dein Stand</h3>${touched.map(id => `<div><span>${esc(topicById(id).title)}</span>${levelChip(id)}<strong class="m-delta">${r.start[id]}% → ${score(id)}%</strong></div>`).join('')}</div>${weak.length ? `<div class="result-review qa-review"><h3>Noch einmal anschauen</h3>${weak.map(x => `<div><span>${esc(x.label)}</span><span class="m-muted">${esc(topicById(x.topic).title)}</span></div>`).join('')}</div>` : r.wrong ? '' : '<div class="perfect-note">Alles auf Anhieb richtig.</div>'}
-        <div class="result-actions">${missed.length ? `<button class="button primary" data-action="m-seq" data-only="${missed.join(',')}">Nur die falschen (${missed.length}) ${icon('arrow')}</button><button class="button secondary" ${repeat}>Alle nochmal</button>` : `<button class="button primary" ${repeat}>Nochmal ${icon('arrow')}</button>`}<button class="button secondary" data-action="m-test">Test simulieren</button><button class="text-button" data-action="m-home">Zur Übersicht</button></div></section>`;
+        <div class="result-actions">${missed.length ? `<button class="button primary" data-action="m-seq" data-only="${missed.join(',')}">Nur die ${r.pack ? 'offenen' : 'falschen'} (${missed.length}) ${icon('arrow')}</button><button class="button secondary" ${repeat}>Alle nochmal</button>` : `<button class="button primary" ${repeat}>Nochmal ${icon('arrow')}</button>`}<button class="button secondary" data-action="m-test">Test simulieren</button><button class="text-button" data-action="m-home">Zur Übersicht</button></div></section>`;
     }
 
     // ---- Test simulation ----
@@ -717,7 +718,7 @@
         case 'm-exam-finish': return finishExam();
         case 'm-exit': return confirm('Runde beenden?', 'Gelöste Aufgaben sind schon gespeichert.', 'Beenden', () => { const id = round?.topic; id ? topicPage(id) : home(); });
         case 'm-check': return checkTask();
-        case 'm-next': return advance();
+        case 'm-next': return advance(btn.dataset.skip === '1');
         case 'm-solve': return solveTask();
         case 'm-hint': { if (!round || round.done) return; const t = round.task, text = t.hints[round.hints]; if (!text) return; round.hints++; live.hint(round.hints); $('#m-hints').insertAdjacentHTML('beforeend', `<p class="m-hint">${icon('spark')}<span>${rich(text)}</span></p>`); if (!round.compare) $('#m-actions').innerHTML = taskActions(round.tries ? 'Nochmal prüfen' : ''); return; }
         case 'm-opt': { const w = widgets[part]; w.choose(Number(btn.dataset.i)); if (part === 'main' && round?.task.answer.type === 'choice') checkTask(); return; }
