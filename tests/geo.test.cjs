@@ -161,6 +161,7 @@ test('geo test simulation can be submitted and graded', () => {
   assert.equal(a.document.querySelectorAll('.m-exam .qa-test-item').length, 28); assert.ok(a.$('.m-exam .geo-field input'), 'typed list field');
   a.click('[data-action="m-exam-submit"]'); a.click('#confirm-action');
   assert.match(a.text(), /Korrektur/);
+  assert.ok(a.$('.m-exam [data-tick]'), 'self-assessment is still available in the test');
   a.click('[data-action="m-exam-finish"]'); assert.equal(a.data().geo.test.runs, 1); assert.equal(a.data().twa.test.runs, 0);
 });
 test('geo sequence: the test questions in order, 7 as a and b, only-the-missed and shuffled variants', () => {
@@ -172,28 +173,61 @@ test('geo sequence: the test questions in order, 7 as a and b, only-the-missed a
   const mixed = G.sequence({ shuffle: true }, () => 0.42).map(t => t.qn);
   assert.deepEqual([...mixed].sort((x, y) => x - y), all.map(t => t.qn)); assert.notDeepEqual(mixed, all.map(t => t.qn));
 });
+test('Geo marks free-text answers against the key ideas of each question', () => {
+  const answers = [
+    [2, 'Grundbedürfnisse, zum Beispiel Essen und Wohnen.', 'Existenzbedürfnisse wie warme Kleidung.'],
+    [3, 'Wirtschaftlichkeit vergleicht Erträge mit Kosten. Produktivität ist Output durch Input. Rentabilität ist der Gewinn im Verhältnis zum Kapital.', 'Wirtschaftlichkeit ist Output pro Input. Produktivität sind Leistungen pro Kosten. Rentabilität ist die Verzinsung des Kapitals.'],
+    [4, 'BWL betrachtet einzelne Unternehmen, VWL die Wirtschaft eines Landes.', 'BWL betrachtet die Volkswirtschaft, VWL die Abläufe in einem Unternehmen.'],
+    [5, 'Mikro schaut auf einzelne Haushalte, Makro auf die ganze Wirtschaft.', 'Mikro untersucht die ganze Wirtschaft, Makro die einzelnen Betriebe.'],
+    [6, 'Alle anderen Faktoren bleiben konstant.', 'Alle anderen Faktoren bleiben nicht konstant.'],
+    [7, 'Ausgeglichenes Budget bedeutet, dass Einnahmen und Ausgaben gleich hoch sind.', 'Beim ausgeglichenen Budget sind die Einnahmen höher als die Ausgaben.'],
+    [10, 'Man verteilt Aufgaben auf mehrere Personen, um die Produktivität zu steigern.', 'Man verteilt die Arbeit auf mehrere Personen.'],
+    [16, 'Angebot ist die Menge, die zu einem Preis verkauft wird. Nachfrage ist die Menge, die zu einem Preis gekauft wird.', 'Angebot ist die Menge, die man zu einem Preis kauft. Nachfrage ist die Menge, die man zu einem Preis verkauft.'],
+    [17, 'Homogene Güter, Markttransparenz, keine räumlichen oder zeitlichen Unterschiede, freier Marktzugang, keine Präferenzen.', 'Homogene Güter, Markttransparenz, keine räumlichen Unterschiede, freier Marktzugang, keine Präferenzen.'],
+    [21, 'Mengenänderung in % / Preisänderung in %', 'Prozentuale Preisänderung / prozentuale Mengenänderung'],
+    [22, 'Substitute ersetzen einander, Komplementärgüter nutzt man zusammen.', 'Substitute werden zusammen genutzt. Komplementärgüter können einander ersetzen.'],
+    [24, 'BIP folgt dem Inlandsprinzip, BNE dem Inländerprinzip.', 'BIP folgt dem Inländerprinzip, BNE dem Inlandsprinzip.'],
+    [25, 'Umsatz minus Vorleistungen', 'Vorleistungen minus Umsatz'],
+    [26, 'Nominal: aktuelle Preise. Real: Preise eines Basisjahres.', 'Nominal: Preise eines Basisjahres. Real: nicht inflationsbereinigt.'],
+    [27, 'BIP geteilt durch die Einwohnerzahl', 'Einwohnerzahl geteilt durch das BIP'],
+  ];
+  const tasks = G.sequence().filter(t => t.answer.type === 'geoText');
+  assert.deepEqual(tasks.map(t => t.qn), answers.map(([n]) => n));
+  tasks.forEach((task, i) => {
+    const [n, right, wrong] = answers[i];
+    assert.equal(M.check(task, G.QBY[n].model).ok, true, `model answer ${n}`);
+    assert.equal(M.check(task, right).ok, true, `paraphrase ${n}`);
+    assert.equal(M.check(task, wrong).ok, false, `wrong answer ${n}`);
+    assert.equal(M.check(task, '  ').empty, true, `empty answer ${n}`);
+  });
+});
 test('Fragen abfragen: one question after the other, graded right away, then repeat only the missed ones', () => {
   const a = app();
   a.click('[data-subject="Geo"]'); a.click('#nav-geo-seq');
   assert.equal(a.$('#nav-geo-seq').classList.contains('active'), true);
   assert.match(a.$('.qa-round-count').textContent, /1 \/ 29/); assert.match(a.$('.m-ask').textContent, /Maslowsche/);
-  let wrong = 0;
   for (let i = 0; i < 29; i++) {
     const t = a.$('.m-ask').textContent, q = G.Q.find(x => t.includes(x.q));
     assert.ok(q, `question shown: ${t}`);
     const fields = [...a.document.querySelectorAll('[data-answer="main"] .geo-field input')];
     if (fields.length) {
-      if (q.n === 1) { const want = listRight(q.answer()); fields.forEach((inp, j) => { inp.value = Object.values(want)[j]; a.fire(inp, 'input'); }); a.click('[data-action="m-check"]'); assert.match(a.$('#m-verdict').textContent, /Richtig|Genau|Stimmt/); }
-      else { a.click('[data-action="m-solve"]'); wrong++; }
+      const values = q.n === 1 ? Object.values(listRight(q.answer())) : ['weiß ich nicht'];
+      fields.forEach((input, j) => { input.value = values[j] || ''; a.fire(input, 'input'); });
     } else {
-      const ta = a.$('[data-answer="main"] textarea'); ta.value = 'weiß ich nicht'; a.fire(ta, 'input');
-      a.click('[data-action="m-check"]'); a.click('[data-action="m-check"]'); wrong++;
+      const ta = a.$('[data-answer="main"] textarea');
+      ta.value = q.n === 2 ? 'Grundbedürfnisse wie Essen und Kleidung.' : 'weiß ich nicht';
+      a.fire(ta, 'input');
     }
+    a.click('[data-action="m-check"]');
+    assert.equal(a.$('#m-verdict strong').textContent, q.n <= 2 ? 'Richtig.' : 'Falsch.');
+    assert.equal(a.$('[data-tick]'), null);
+    assert.match(a.$('#m-reveal.open').textContent, /Musterlösung/);
+    if (q.n === 2) assert.match(a.$('#m-reveal').textContent, /Existenzbedürfnisse/);
     a.click('[data-action="m-next"]');
   }
   assert.match(a.text(), /Runde geschafft/);
   const only = a.$('[data-action="m-seq"][data-only]'); assert.ok(only, 'repeat-the-missed button');
-  assert.equal(only.dataset.only.split(',').length, 27, 'question 1 was right, 7 counts once');
-  a.click(only); assert.match(a.$('.qa-round-count').textContent, /1 \/ 28/); assert.doesNotMatch(a.$('.m-ask').textContent, /Maslowsche/);
+  assert.equal(only.dataset.only.split(',').length, 26, 'questions 1 and 2 were right, 7 counts once');
+  a.click(only); assert.match(a.$('.qa-round-count').textContent, /1 \/ 27/); assert.match(a.$('.m-ask').textContent, /Wirtschaftlichkeit/);
   assert.ok(a.data().geo.topics.basics.seen > 0);
 });

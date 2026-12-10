@@ -464,6 +464,7 @@
       const res = M.check(t, live.read());
       if (res.empty) return toast(res.msgs?.[0] || 'Gib zuerst deine Antwort ein.');
       live.show(res);
+      if (round.opts.seq) return finish(res, res.ok ? 1 : 0);
       if (res.ok) return finish(res, round.tries === 0 && round.hints === 0 ? 1 : 0.5);
       round.tries++;
       if (type === 'choice' || round.tries >= (M.types[type]?.tries || 2)) return finish(res, 0);
@@ -485,11 +486,12 @@
       if (got < 1 && !round.opts.seq && round.extra < 3 && !round.item.retry && round.task.answer.type !== 'selfcheck') { round.extra++; round.plan.splice(Math.min(round.i + 3, round.plan.length), 0, { topic: t.topic, gen: t.gen, retry: true, stage: Math.max(1, t.stage - (got > 0 ? 0 : 1)) }); }
       // The booking widget already shows the right booking, so it is not repeated in the solution.
       const steps = (t.solution || []).filter(x => !(x?.booking && t.answer.type === 'booking') && !(x?.code && t.answer.type === 'code')), take = t.takeaway;
-      if (got >= 1) verdict('ok', ['Richtig.', 'Genau so.', 'Stimmt.'][Math.floor(Math.random() * 3)], res.msgs?.filter(() => false));
+      if (round.opts.seq) verdict(got ? 'ok' : 'bad', got ? 'Richtig.' : 'Falsch.', got ? [] : res.msgs);
+      else if (got >= 1) verdict('ok', ['Richtig.', 'Genau so.', 'Stimmt.'][Math.floor(Math.random() * 3)], res.msgs?.filter(() => false));
       else if (got > 0) verdict('ok', t.answer.type === 'selfcheck' ? 'Fast vollständig.' : 'Richtig, mit Hilfe.');
       else if (gaveUp) verdict('info', 'Hier ist die Lösung. Die Aufgabe kommt gleich mit neuen Zahlen wieder.');
       else verdict('bad', 'Diesmal nicht.', res.msgs || []);
-      $('#m-reveal-inner').innerHTML = steps.length || take ? `<div class="qa-solution"><div class="qa-solution-label">${icon('book')}Lösungsweg</div><ol class="m-steps">${steps.map((s, i) => `<li style="--i:${i}">${typeof s === 'object' ? stepHtml(s) : rich(s)}</li>`).join('')}</ol>${take ? `<p class="m-take">${rich(take)}</p>` : ''}</div>` : '';
+      $('#m-reveal-inner').innerHTML = steps.length || take ? `<div class="qa-solution"><div class="qa-solution-label">${icon('book')}${round.opts.seq ? 'Musterlösung' : 'Lösungsweg'}</div><ol class="m-steps">${steps.map((s, i) => `<li style="--i:${i}">${typeof s === 'object' ? stepHtml(s) : rich(s)}</li>`).join('')}</ol>${take ? `<p class="m-take">${rich(take)}</p>` : ''}</div>` : '';
       if (t.showPlot && t.plots?.[0]) { const svg = $('#m-card [data-plot="0"] svg'), dyn = svg?.querySelector('.m-dyn'); if (dyn && t.answer.type !== 'pick') dyn.innerHTML = extrasSvg(frameOf(svg, t.plots[0]), t.plots[0], t.showPlot, dyn.dataset.clip); }
       $('#m-actions').innerHTML = `<div class="m-side"></div><button class="button primary" data-action="m-next">${round.i + 1 >= round.plan.length ? 'Ergebnis ansehen' : 'Weiter'} ${icon('arrow')}</button>`;
       requestAnimationFrame(() => $('#m-reveal')?.classList.add('open'));

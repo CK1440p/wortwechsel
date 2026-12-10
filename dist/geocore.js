@@ -243,6 +243,72 @@
     return { kicker: `SA-Frage ${q.n} · ${ptsText(q.p)}`, ask, answer: saAnswer(q, part), hints: q.note ? [q.note] : [], solution: [q.model, ...(q.note ? [`**Hinweis:** ${q.note}`] : []), pageText(q)].filter(Boolean) };
   }
   const QBY = Object.fromEntries(Q.map(q => [q.n, q]));
+
+  // Grade the key ideas of the book answer in the question round, including common paraphrases.
+  const normalizeText = text => String(text ?? '').toLowerCase().replace(/[äöüß]/g, c => fold(c)).replace(/\s+/g, ' ').trim();
+  const covers = (text, ...ideas) => ideas.every(idea => idea.test(text));
+  function defines(text, ...definitions) {
+    const labels = new RegExp(`(${definitions.map(([label]) => label.source).join('|')})`);
+    const sections = text.split(labels);
+    return definitions.every(([label, ...ideas]) => sections.some((section, i) => i % 2 === 1 && label.test(section) && covers(sections[i + 1], ...ideas)));
+  }
+  const division = /(?:[÷/:]|\b(?:geteilt durch|dividiert durch|durch|im verhaeltnis zu[rm]?)\b)/;
+  const subtraction = /(?:[−–-]|\b(?:minus|abzueglich|abgezogen)\b)/;
+  const hasFormula = (text, first, operator, second) => new RegExp(`(?:${first.source})[^=.;]*?${operator.source}[^=.;]*?(?:${second.source})`).test(text);
+  const balanced = /gleich hoch|gleich viel|genauso (?:hoch|viel)|gleich gross|gleich sein|decken sich|entsprechen|\bso viel\b.{0,80}\bwie\b/;
+  const goalDetails = [
+    [/bip|bruttoinlandsprodukt|(?:wirtschaft|produktion|leistungsfaehigkeit)\w* (?:waechst|steigt|zunimmt)|zunahme der wirtschaftlichen leistungsfaehigkeit/],
+    [/stabile preise|preise (?:stabil|gleich)|kaufkraft.{0,30}(?:stabil|erhalt)|(?:inflation\w*|ezb).{0,55}2\s*%/],
+    [/(?:alle|jeder|jede|moeglichst viele).{0,80}(?:eine|einen) (?:arbeit|arbeitsplatz|job)|(?:niedrige|geringe) arbeitslosigkeit|arbeitslosigkeit.{0,45}(?:unter|unterschreitet)\s*4\s*%/],
+    [/einnahmen/, /ausgaben/, balanced],
+    [/(?:gerecht\w*|fair\w*|gleichmaessig\w*).{0,45}(?:verteilt|einkommen)|(?:einkommen|verdienst).{0,45}(?:gerecht\w*|fair\w*|gleichmaessig\w*)/],
+    [/nachhaltig|erneuerbar\w* energie|(?:weniger|ausstieg aus).{0,35}(?:fossil|emission|co2)/],
+    [/sozialpolitik|wohnbau|weiterbildung|arbeitsmarktpolitik|benachteilig\w*|menschen.{0,40}absichern/],
+    [/eingefuehrt|import/, /ausgefuehrt|export/, balanced],
+  ];
+  const sequenceChecks = {
+    2: text => /existenzbeduerfn|grundbeduerfn|(?:ueberleben|existenz).{0,30}(?:noetig|notwendig|sicher|brauch)/.test(text) && [
+      /ernaehr|nahrung|essen|lebensmittel/, /\btrink(?:en|wasser)\b|\bwasser\b/, /kleid/, /wohn|unterkunft|obdach/, /medizin|gesundheitsversorg/, /bildung|schule/, /politisch|mitbestimm/,
+    ].filter(example => example.test(text)).length >= 2,
+    3: text => defines(text,
+      [/\bwirtschaftlichkeit\b/, /leistung|ertrag|ertraeg/, /kosten|aufwand/],
+      [/\bproduktivitaet\b/, /output|erzeugt|ausbringungsmenge|produktionsmenge/, /input|einsatz|produktionsfaktor/],
+      [/\brentabilitaet\b/, /verzins|rendite|gewinn/, /kapital|investiert/]),
+    4: text => defines(text,
+      [/\b(?:bwl|betriebswirtschaft(?:slehre)?)\b/, /betrieb|unternehmen|firma/, /prozess|ablauf|vorgaeng|beschaffung|marketing|controlling|einzeln|intern/],
+      [/\b(?:vwl|volkswirtschaftslehre)\b/, /gesamtwirt|volkswirtschaft|wirtschaft\w* (?:eines|im ganzen)|maerkt|oekonomie\w* (?:eines|im ganzen)/]),
+    5: text => defines(text,
+      [/\bmikro(?:oekonomie)?\b/, /einzeln|kleinste|individuell|haushalt|unternehmen/],
+      [/\bmakro(?:oekonomie)?\b/, /gesamtwirt|volkswirtschaft|ganze[nr]? wirtschaft|wirtschaft als ganzes|inflation|bruttoinlandsprodukt|\bbip\b/]),
+    6: text => !/\bnicht (?:mehr )?(?:gleich|konstant|unveraendert)/.test(text) && /(?:unter (?:sonst |ansonsten )?gleich\w* bedingungen|(?:sonst|alle|restlich\w*|uebrig\w*).{0,65}\b(?:gleich|konstant|unveraendert)\b)/.test(text),
+    7: text => {
+      const compact = fold(text);
+      return GOAL_ITEMS.some((goal, i) => scoreItem(compact, goal).s > 0 && covers(text, ...goalDetails[i]));
+    },
+    10: text => covers(text, /aufteil|verteil|zerleg/, /arbeit|aufgabe|taetigkeit/, /person|gruppe|wirtschaftseinheit|menschen|mitarbeit|arbeitskraeft|arbeitnehmer|betrieb/, /erhoeh|steiger|hoeher|mehr|verbesser/, /produktivitaet|produktion|output/),
+    16: text => defines(text,
+      [/\bangebot\b/, /menge|wie viel|anzahl/, /preis/, /verkauf|angeboten/],
+      [/\bnachfrage\b/, /menge|wie viel|anzahl/, /preis/, /\bkauf|\bgekauf|nachgefragt|erwerb/]),
+    17: text => covers(text, /homogen|identisch|gleichartig|gleich\w* (?:gueter|produkte)|gleich beschaffen/, /markttransparenz|(?:preise|qualitaet).{0,35}bekannt/, /(?:kein\w*|ohne).{0,50}(?:raeumlich|\bort\b)/, /(?:kein\w*|ohne).{0,50}(?:zeitlich|\bzeit\b)/, /(?:offen|frei|alle).{0,25}marktzugang|marktzugang.{0,35}(?:offen|frei|alle)|(?:jeder|alle).{0,25}(?:teilnehmen|eintreten)/, /(?:keine|ohne).{0,25}(?:praeferenz|bevorzug|vorliebe)/),
+    21: text => hasFormula(text, /(?:prozent\w*|relativ\w*|%)\s*[^=.;]*?meng|meng\w*.{0,14}(?:in prozent|in\s*%)/, division, /(?:prozent\w*|relativ\w*|%)\s*[^=.;]*?preis|preis\w*.{0,14}(?:in prozent|in\s*%)/),
+    22: text => defines(text,
+      [/\b(?:substitut\w*|ersatzgueter)\b/, /ersetz|austausch|alternativ|butter.{0,25}margarine/],
+      [/\b(?:komplement\w*|ergaenzungsgueter)\b/, /ergaenz|miteinander|gemeinsam|zusammen|ski(?:er)?.{0,25}bindung/]),
+    24: text => defines(text,
+      [/\b(?:bip|bruttoinlandsprodukt)\b/, /inlandsprinzip|(?:innerhalb|im) (?:\w+ ){0,2}(?:inland|land|volkswirtschaft)|in- und auslaender/],
+      [/\b(?:bne|bruttonationaleinkommen)\b/, /inlaenderprinzip|\binlaender|hauptwohnsitz|ansaessig|wohnsitz/]),
+    25: text => hasFormula(text, /verkaufserloes|umsatz|erloes|produktionswert/, subtraction, /vorleistung/),
+    26: text => defines(text,
+      [/\b(?:nominell|nominal)\w*\b/, /laufend|aktuell|jeweilig|gegenwaertig|nicht inflationsbereinigt|mit inflation/],
+      [/\breal\w*\b/, /basisjahr|konstant\w* preis|(?<!nicht )(?:preisbereinigt|inflationsbereinigt|um preissteigerungen bereinigt)|ohne inflation/]),
+    27: text => hasFormula(text.replace(/\bbip pro kopf\s*[:=]/, ''), /\bbip\b|bruttoinlandsprodukt/, division, /\bbevoelkerung(?:s(?:anzahl|zahl|groesse))?\b|\beinwohner(?:zahl|n)?\b/),
+  };
+  M.types.geoText = { check(answer, response) {
+    const text = normalizeText(response);
+    const ok = !!text && answer.matches(text);
+    return { empty: !text, ok, score: Number(ok), msgs: [] };
+  } };
+
   const saGen = (topic, label) => gen(`${topic}-sa`, topic, label, 3, 3, 99, r => { const q = r.pick(Q.filter(x => x.topic === topic)); return saTask(q, q.kind === 'goal' ? r.int(0, 1) : 0); });
 
   // ================= 1) Wirtschaften: Bedürfnisse, Wirtschaftlichkeitsprinzip, Kennzahlen =================
@@ -594,6 +660,8 @@
     if (o.shuffle) list = makeRng(Math.floor(random() * 2 ** 31)).shuffle(list);
     return list.flatMap(q => (q.kind === 'goal' ? [0, 1] : [0]).map(part => {
       const t = saTask(q, part);
+      if (t.answer.type === 'selfcheck') t.answer = { type: 'geoText', matches: sequenceChecks[q.n] };
+      t.solution = t.solution.flatMap(step => step.split('\n'));
       return { lead: '', hints: [], solution: [], plots: [], ...t, kicker: q.kind === 'goal' ? `Frage ${q.n}${part ? 'b' : 'a'} · ${ptsText(part ? 2 : 3)}` : `Frage ${q.n} · ${ptsText(q.p)}`, gen: `${q.topic}-sa`, topic: q.topic, label: `Frage ${q.n}`, stage: 3, seed: 0, qn: q.n };
     }));
   }
