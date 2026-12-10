@@ -246,35 +246,57 @@ mark.qa-hit{background:color-mix(in srgb,var(--l3) 22%,transparent);color:inheri
 }
 @media(prefers-reduced-motion:reduce){.qa-item-body,.qa-reveal{transition:none}.qa-reveal-inner>*,.qa-item-body .qa-answer{filter:none!important;transform:none!important}}
 
-/* Folding subject list (app.js setSubjectsOpen / foldAnimate). The layout jumps once (.fold-instant, no transitions);
-   everything visible is a Web Animation on transform, opacity, clip-path, colours and filter, timed by sampled springs.
-   Collapsed shows only the active subject as a row like the menu items; the other tabs are display:none. */
-.subject-switch{gap:0}
+/* Folding subject list (app.js setSubjectsOpen): collapsed shows only the active subject. Closing folds every tab toward it
+   like paper (hinge on the side facing the active tab), opening ripples back out with a light sweep and popping emojis.
+   --dl = per-tab delay, --fold-dir = -1 above the active tab, 1 below it, --tab-h = measured tab height.
+   Smoothness rules: height uses the exact tab height and a curve without overshoot (an overshooting or too large max-height
+   makes the motion stall); only transform/opacity carry the spring; no per-frame JS; text is never re-laid out. */
+.subject-switch{gap:0;perspective:700px;--ease-out:cubic-bezier(.22,1,.36,1);--ease-io:cubic-bezier(.65,0,.35,1)}
+.subject-switch .subject-tab{position:relative;max-height:var(--tab-h,38px);transform-origin:50% calc(50% - var(--fold-dir,1) * 50%);transition:max-height .62s var(--ease-out) var(--dl,0ms),padding .62s var(--ease-out) var(--dl,0ms),margin .62s var(--ease-out) var(--dl,0ms),opacity .45s ease-out var(--dl,0ms),transform .62s var(--ease-out) var(--dl,0ms),filter .5s ease-out var(--dl,0ms),background-color .25s,box-shadow .25s,color .3s,visibility 0s linear var(--dl,0ms)}
 .subject-switch .subject-tab+.subject-tab{margin-top:2px}
-.subject-switch.collapsed .subject-tab:not([aria-selected="true"]){display:none}
-.subject-switch.fold-instant,.subject-switch.fold-instant *{transition:none!important;animation:none!important}
-.subject-switch:is(.opening,.closing) .subject-tab:not([aria-selected="true"]){pointer-events:none}
+.subject-switch.collapsed .subject-tab:not([aria-selected="true"]){max-height:0;padding-top:0;padding-bottom:0;margin-top:0;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(calc(var(--fold-dir,1) * -14px)) rotateX(calc(var(--fold-dir,1) * -90deg)) scale(.84);filter:blur(4px);transition:max-height .5s var(--ease-io) var(--dl,0ms),padding .5s var(--ease-io) var(--dl,0ms),margin .5s var(--ease-io) var(--dl,0ms),opacity .32s ease-in calc(var(--dl,0ms) + 120ms),transform .5s var(--ease-io) var(--dl,0ms),filter .4s ease-in var(--dl,0ms),visibility 0s linear calc(var(--dl,0ms) + .5s)}
 .subject-switch:is(.opening,.closing) .subject-tab{will-change:transform,opacity}
-.subject-switch.collapsed .subject-thumb{opacity:0}
-/* Folded: the box around the list dissolves and the active subject becomes a row like the menu items below
+.subject-switch.fold-instant .subject-tab,.subject-switch.fold-instant .subject-tab *,.subject-switch.fold-instant .subject-thumb{transition:none!important;animation:none!important}
+/* During the fold the active tab carries the highlight itself, so it moves with the layout; the thumb returns afterwards. */
+.subject-switch{transition:background-color .5s var(--ease-io),box-shadow .5s var(--ease-io),padding .55s var(--ease-io),margin .55s var(--ease-io)}
+.subject-thumb{transition:transform .5s var(--spring),width .5s var(--spring),height .5s var(--spring),opacity .22s}
+.subject-switch:is(.opening,.closing,.collapsed) .subject-thumb{opacity:0}
+.subject-switch.opening .subject-tab[aria-selected="true"]{background-color:var(--surface);box-shadow:0 1px 2px #1a224414,0 4px 14px #1a22441a}
+[data-theme="dark"] .subject-switch.opening .subject-tab[aria-selected="true"]{background-color:#303030;box-shadow:0 1px 0 #ffffff12 inset,0 6px 18px #0007}
+.subject-switch .subject-tab[aria-selected="true"]{max-height:none;transition:max-height .62s var(--ease-out),padding .55s var(--ease-io),margin .55s var(--ease-io),gap .55s var(--ease-io),font-size .55s var(--ease-io),background-color .45s,box-shadow .45s,color .3s,transform .3s var(--spring)}
+
+/* Folded: the box around the list dissolves and the active subject morphs into a row like the menu items below
    (same width, padding and radius as .nav-item), a little more present: tinted fill, hairline ring, larger emoji. */
 .subject-switch.collapsed{background-color:transparent;box-shadow:none;padding:0;margin:0 0 14px}
 [data-theme="dark"] .subject-switch.collapsed{background-color:transparent;box-shadow:none}
-.subject-switch.collapsed .subject-tab[aria-selected="true"]{margin-top:0;padding:12px 14px;gap:11px;border-radius:11px;font-size:13.5px;color:var(--text);background-color:#f3f1ff;box-shadow:inset 0 0 0 1px #7659ed2b,0 10px 22px -14px #5b45d680;transition:background-color .25s,color .3s}
+.subject-switch.collapsed .subject-tab[aria-selected="true"]{margin-top:0;padding:12px 14px;gap:11px;border-radius:11px;font-size:13.5px;color:var(--text);background-color:#f3f1ff;box-shadow:inset 0 0 0 1px #7659ed2b,0 10px 22px -14px #5b45d680}
 [data-theme="dark"] .subject-switch.collapsed .subject-tab[aria-selected="true"]{color:#efeaff;background-color:#211f2b;box-shadow:inset 0 0 0 1px #a997ff24,inset 0 1px 0 #ffffff0d,0 12px 26px -16px #000}
 .subject-switch.collapsed .subject-tab[aria-selected="true"]:hover{background-color:#ece8ff}
 [data-theme="dark"] .subject-switch.collapsed .subject-tab[aria-selected="true"]:hover{background-color:#27243a}
-.subject-switch.collapsed .subject-tab[aria-selected="true"] .subject-emoji{transform:scale(1.22)}
+.subject-switch.collapsed .subject-tab[aria-selected="true"] .subject-emoji{transform:scale(1.22) rotate(0deg)}
 
-/* Fold handle on the active tab: "+8" while folded, a chevron that points up when open. */
+/* Fold handle on the active tab: "+8" while folded, a chevron that flips when open. */
 .subject-fold{display:none;margin-left:auto;align-items:center;gap:6px;color:var(--muted)}
 .subject-switch .subject-tab[aria-expanded] .subject-fold{display:inline-flex}
-.subject-more{font-size:10.5px;font-weight:800;letter-spacing:.02em;padding:2px 7px;border-radius:99px;background:var(--mark);color:#5b45d6}
+.subject-more{font-size:10.5px;font-weight:800;letter-spacing:.02em;padding:2px 7px;border-radius:99px;background:var(--mark);color:#5b45d6;transition:opacity .3s,transform .55s var(--spring)}
 [data-theme="dark"] .subject-more{color:#c9bcff}
-.subject-chev{width:15px;height:15px;transition:transform .5s var(--spring)}
+.subject-chev{width:15px;height:15px;transition:transform .65s var(--spring)}
 .subject-tab[aria-expanded="true"] .subject-chev{transform:rotate(180deg)}
 .subject-tab[aria-expanded="true"] .subject-more{opacity:0;transform:scale(.3) translateX(14px)}
 .subject-tab[aria-expanded="false"]:hover .subject-chev{transform:translateY(2px)}
+
+/* Opening: a light sweep runs down the list, the frame glows, the active emoji spins once, every other tab pops in. */
+.subject-switch::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(180deg,transparent,#8b6cff40 45%,#e46b9a33 55%,transparent) 0 -60%/100% 45% no-repeat}
+.subject-switch.opening::after{animation:subj-sweep 1.05s var(--ease-out)}
+.subject-switch.opening{animation:subj-glow 1.2s ease-out}
+.subject-switch.opening .subject-tab[aria-selected="true"] .subject-emoji{animation:subj-spin .95s var(--ease-out)}
+.subject-switch.opening .subject-tab:not([aria-selected="true"]) .subject-emoji{animation:subj-pop .8s var(--spring) backwards;animation-delay:calc(var(--dl,0ms) + 90ms)}
+.subject-switch.opening .subject-tab:not([aria-selected="true"]) .subject-name{animation:subj-name .7s var(--ease-out) backwards;animation-delay:calc(var(--dl,0ms) + 130ms)}
+@keyframes subj-sweep{0%{opacity:1;background-position:0 -60%}100%{opacity:1;background-position:0 160%}}
+@keyframes subj-glow{0%{box-shadow:0 0 0 0 #8b6cff70,0 0 0 1px #8b6cff80}100%{box-shadow:0 0 0 10px #8b6cff00,0 0 0 1px #8b6cff00}}
+@keyframes subj-spin{0%{transform:scale(1.22) rotate(0deg)}50%{transform:scale(1.4) rotate(180deg)}100%{transform:scale(1.12) rotate(354deg)}}
+@keyframes subj-pop{0%{transform:scale(.2) rotate(-120deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes subj-name{0%{opacity:0;transform:translateX(-12px);filter:blur(4px)}}
 
 @media(max-width:800px){
   .subject-fold{position:absolute;top:0;right:0;margin:0}.subject-chev{display:none}
