@@ -526,7 +526,7 @@
     const key = list.join('\n');
     if (el.dataset.key !== key) {
       el.dataset.key = key; el.classList.toggle('many', list.length > 2);
-      el.innerHTML = `<span class="subject-goo" aria-hidden="true">${list.map(() => '<i></i>').join('')}</span><span class="subject-thumb" aria-hidden="true"></span>${list.map(s => `<button type="button" class="subject-tab" role="tab" data-subject="${esc(s)}" title="${esc(s)}"><span class="subject-emoji" aria-hidden="true">${esc(subjectEmoji(s))}</span><span class="subject-name">${esc(s)}</span><span class="subject-fold" aria-hidden="true"><span class="subject-more">+${list.length - 1}</span><svg class="subject-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>`).join('')}`;
+      el.innerHTML = `<span class="subject-thumb" aria-hidden="true"></span>${list.map(s => `<button type="button" class="subject-tab" role="tab" data-subject="${esc(s)}" title="${esc(s)}"><span class="subject-emoji" aria-hidden="true">${esc(subjectEmoji(s))}</span><span class="subject-name">${esc(s)}</span><span class="subject-fold" aria-hidden="true"><span class="subject-more">+${list.length - 1}</span><svg class="subject-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>`).join('')}`;
       el.querySelectorAll('.subject-tab').forEach(tab => tab.setAttribute('aria-selected', String(sameSubject(tab.dataset.subject, subject))));
       setSubjectsOpen(subjectsOpen, true);
     } else {
@@ -563,8 +563,8 @@
   }
   // The subject list folds down to the active subject (sidebar wider than 540 px; the phone header keeps its scrolling row).
   // Animation = FLIP: the layout jumps to its final state once, then only transform, opacity, clip-path and colours animate,
-  // timed by real springs (mass 1, stiffness k, damping c) sampled into CSS linear(). The tabs travel to and from the active
-  // subject as liquid: droplets in .subject-goo run through an SVG "goo" filter (#ww-goo in index.html) and merge like metaballs.
+  // timed by real springs (mass 1, stiffness k, damping c) sampled into CSS linear(). Deliberately calm: no blur, no SVG
+  // filters, no 3D, no spin (v3 had them; too much, and the goo filter made the browser struggle).
   // Every animation is written for the opening direction; closing plays the same keyframes with direction: 'reverse'.
   const SUBJECTS_OPEN_KEY = 'wortwechsel.subjectsOpen';
   let subjectsOpen = false; try { subjectsOpen = localStorage.getItem(SUBJECTS_OPEN_KEY) === '1'; } catch {}
@@ -595,7 +595,7 @@
     foldAnimate(el, tabs, ai, want);
   }
   function foldAnimate(el, tabs, ai, want) {
-    const active = tabs[ai], thumb = el.querySelector('.subject-thumb'), goo = el.querySelector('.subject-goo'), nav = el.nextElementSibling;
+    const active = tabs[ai], thumb = el.querySelector('.subject-thumb'), nav = el.nextElementSibling;
     const emoji = active.querySelector('.subject-emoji'), name = active.querySelector('.subject-name');
     // Layout switches with transitions off; the flush makes the jump instant, so no CSS transition fires afterwards.
     const setState = collapsed => { el.classList.add('fold-instant'); el.classList.toggle('collapsed', collapsed); void el.offsetWidth; el.classList.remove('fold-instant'); moveSubjectThumb(true); };
@@ -611,7 +611,7 @@
     if (want) { shut = snap(); setState(false); open = snap(); } else { open = snap(); setState(true); shut = snap(); setState(false); }
     el.classList.add(want ? 'opening' : 'closing');
     const far = Math.max(1, ...tabs.map((_, i) => Math.abs(i - ai)));
-    const calm = spring(190, 27), bouncy = spring(230, 18), pop = spring(380, 17);
+    const calm = spring(190, 27), soft = spring(240, 26);
     const anims = [], run = (node, frames, sp, delay = 0) => { if (!node?.animate) return; anims.push(node.animate(frames, { duration: sp.duration, easing: sp.easing, delay, fill: 'both', direction: want ? 'normal' : 'reverse' })); };
     const px = n => `${Math.round(n * 10) / 10}px`;
     // Box-shadow lists only interpolate entry by entry with the same inset flag; otherwise the browser flips them at 50 %.
@@ -637,26 +637,16 @@
     const dx = shut.sw.left + shut.emo.x - (open.sw.left + tx + open.emo.x), dy = shut.sw.top + shut.emo.y - (open.sw.top + ty + open.emo.y);
     run(active, [{ transform: `translate(${px(dx)}, ${px(dy)})` }, { transform: 'translate(0px, 0px)' }], calm);
     const es = shut.emo.h / open.emo.h || 1;
-    run(emoji, [{ transform: `scale(${es}) rotate(0deg)` }, { transform: 'scale(1.6) rotate(210deg)', offset: 0.42 }, { transform: 'scale(1) rotate(360deg)' }], bouncy);
+    run(emoji, [{ transform: `scale(${es})` }, { transform: 'scale(1)' }], calm);
     if (name) run(name, [{ transform: `scale(${shut.font / open.font})` }, { transform: 'scale(1)' }], calm);
-    run(active.querySelector('.subject-chev'), [{ transform: 'rotate(0deg)' }, { transform: 'rotate(180deg)' }], bouncy);
+    run(active.querySelector('.subject-chev'), [{ transform: 'rotate(0deg)' }, { transform: 'rotate(180deg)' }], calm);
     run(active.querySelector('.subject-more'), [{ transform: 'none', opacity: 1 }, { transform: 'scale(.3) translateX(14px)', opacity: 0 }], calm);
-    // Liquid: a twin of the highlight plus one droplet per tab; the goo filter melts them together while they part.
-    const drops = goo ? [...goo.children] : [], place = (n, r) => { n.style.left = px(r.x); n.style.top = px(r.y); n.style.width = px(r.w); n.style.height = px(r.h); };
-    const twin = drops.pop();
-    if (twin) { place(twin, A); run(twin, [{ transform: `translate(${px(L.x - A.x)}, ${px(L.y - A.y)}) scale(${L.w / A.w}, ${L.h / A.h})`, opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: 'translate(0px, 0px) scale(1, 1)', opacity: 0 }], calm); }
-    let k = 0;
+    // The other tabs drift a little toward the active one (at most 28 px, so labels never stack) and fade, nearest first.
     tabs.forEach((t, i) => {
       if (i === ai) return;
-      const d = Math.abs(i - ai), r = open.tabs[i], dir = i < ai ? -1 : 1, fy = A.y + A.h / 2 - (r.y + r.h / 2);
-      const delay = want ? (d - 1) * 32 : (far - d) * 22;
-      run(t, [{ transform: `translateY(${px(fy)}) scale(.4) rotateX(${dir * 85}deg)`, opacity: 0, filter: 'blur(6px)' }, { opacity: 0, offset: 0.12 },
-        { transform: 'translateY(0px) scale(1) rotateX(0deg)', opacity: 1, filter: 'blur(0px)' }], bouncy, delay);
-      run(t.querySelector('.subject-emoji'), [{ transform: 'scale(0) rotate(-160deg)' }, { transform: 'scale(1) rotate(0deg)' }], pop, delay + 80);
-      run(t.querySelector('.subject-name'), [{ transform: 'translateX(-16px)', opacity: 0 }, { transform: 'translateX(0px)', opacity: 1 }], calm, delay + 120);
-      const drop = drops[k++]; if (!drop) return;
-      place(drop, r);
-      run(drop, [{ transform: `translateY(${px(fy)}) scale(.55, .8)`, opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: 'translateY(0px) scale(1, 1)', opacity: 0 }], bouncy, delay);
+      const d = Math.abs(i - ai), r = open.tabs[i], fy = A.y + A.h / 2 - (r.y + r.h / 2);
+      const delay = want ? (d - 1) * 18 : (far - d) * 14;
+      run(t, [{ transform: `translateY(${px(Math.max(-28, Math.min(28, fy * 0.4)))}) scale(.96)`, opacity: 0 }, { transform: 'translateY(0px) scale(1)', opacity: 1 }], soft, delay);
     });
     const settle = () => {
       const token = fold.token = (fold.token || 0) + 1;
