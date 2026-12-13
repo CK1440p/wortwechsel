@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const C = window.WWCore, M = window.WWMath, RW_CORE = window.WWRw, BWP_CORE = window.WWBwp, EN_CORE = window.WWEn, INFO_CORE = window.WWInfo, TWA_CORE = window.WWTwa, GEO_CORE = window.WWGeo, $ = s => document.querySelector(s), KEY = 'wortwechsel.v1';
+  const C = window.WWCore, M = window.WWMath, RW_CORE = window.WWRw, BWP_CORE = window.WWBwp, EN_CORE = window.WWEn, INFO_CORE = window.WWInfo, TWA_CORE = window.WWTwa, GEO_CORE = window.WWGeo, KOMD_CORE = window.WWKomd, $ = s => document.querySelector(s), KEY = 'wortwechsel.v1';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icons = {
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -84,6 +84,7 @@
   if (INFO_CORE) data.info = INFO_CORE.validateProgress(data.info);
   if (TWA_CORE) data.twa = TWA_CORE.validateProgress(data.twa);
   if (GEO_CORE) data.geo = GEO_CORE.validateProgress(data.geo);
+  if (KOMD_CORE) data.komd = KOMD_CORE.validateProgress(data.komd);
   let selectedId = data.selectedId || data.sets[0]?.id, view = 'library', session = null, flash = null, termSearch = '', librarySearch = '';
   let importDraft = null, importTarget = null, importRaw = '', importWarnings = [], toastTimer, fileLoadVersion = 0;
   const currentSet = () => data.sets.find(s => s.id === selectedId) || data.sets[0];
@@ -122,7 +123,7 @@
     document.querySelectorAll('.nav-item[data-view]').forEach(el => el.classList.toggle('active', view === el.dataset.view || (el.dataset.view === 'catalogs' && view === 'catalog') || view === `${el.dataset.view}-topic`));
     $('#nav-rw-trainer').classList.toggle('active', view === 'rw-trainer');
     $('#nav-rw-drill')?.classList.toggle('active', view === 'rw-drill');
-    for (const K of ['math', 'rw', 'bwp', 'en', 'info', 'twa', 'geo']) for (const part of ['mix', 'seq', 'test', 'formulas']) $(`#nav-${K}-${part}`)?.classList.toggle('active', view === `${K}-${part === 'mix' ? 'practice' : part}`);
+    for (const K of ['math', 'rw', 'bwp', 'en', 'info', 'twa', 'geo', 'komd']) for (const part of ['mix', 'seq', 'test', 'formulas']) $(`#nav-${K}-${part}`)?.classList.toggle('active', view === `${K}-${part === 'mix' ? 'practice' : part}`);
     $('#nav-practice').classList.toggle('active', view === 'learn');
     $('#nav-qa-learn').classList.toggle('active', view === 'qa-learn');
     $('#nav-qa-test').classList.toggle('active', view === 'qa-test');
@@ -506,14 +507,14 @@
   }
   // ---- Subjects (Fächer). Spanisch keeps the vocabulary tools, every other subject is made of question catalogues. ----
   const VOCAB = 'Spanisch', VOCAB_VIEWS = ['library', 'set', 'learn', 'flashcards', 'dialogs', 'grammar'], SUBJECT_KEY = 'wortwechsel.subject';
-  const MATH = 'Mathe', RW = 'Rechnungswesen', BWP = 'BWP', EN = 'Englisch', INFO = 'Informatik', TWA = 'TWA', GEO = 'Geo';
+  const MATH = 'Mathe', RW = 'Rechnungswesen', BWP = 'BWP', EN = 'Englisch', INFO = 'Informatik', TWA = 'TWA', GEO = 'Geo', KOMD = 'KOMD';
   const QA_LEVELS = ['Neu', 'Üben', 'Fast', 'Sicher'];
-  const SUBJECT_EMOJI = { geschichte: '🏛️', gpb: '🏛️', biologie: '🧬', bio: '🧬', chemie: '⚗️', physik: '🔭', mathe: '📐', mathematik: '📐', rechnungswesen: '🧾', rw: '🧾', bwp: '💼', geografie: '🌍', geographie: '🌍', gwk: '🌍', deutsch: '📖', englisch: '💂', wirtschaft: '📈', bwl: '📈', recht: '⚖️', informatik: '💻', twa: '🔐', geo: '🌍', religion: '🕊️', ethik: '🕊️', musik: '🎵', kunst: '🎨', psychologie: '🧠', philosophie: '💭', politik: '🗳️' };
+  const SUBJECT_EMOJI = { geschichte: '🏛️', gpb: '🏛️', biologie: '🧬', bio: '🧬', chemie: '⚗️', physik: '🔭', mathe: '📐', mathematik: '📐', rechnungswesen: '🧾', rw: '🧾', bwp: '💼', geografie: '🌍', geographie: '🌍', gwk: '🌍', deutsch: '📖', englisch: '💂', wirtschaft: '📈', bwl: '📈', recht: '⚖️', informatik: '💻', twa: '🔐', geo: '🌍', komd: '🎬', religion: '🕊️', ethik: '🕊️', musik: '🎵', kunst: '🎨', psychologie: '🧠', philosophie: '💭', politik: '🗳️' };
   let subject = VOCAB, catalogId = null, qa = null, qaTest = null, qaFilter = 'all', qaDraft = null, qaEditing = null, testTimer = null;
   try { subject = localStorage.getItem(SUBJECT_KEY) || VOCAB; } catch {}
   const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const sameSubject = (a, b) => C.normalize(a) === C.normalize(b);
-  const subjectList = () => { const out = [VOCAB]; for (const c of data.catalogs) if (!out.some(s => sameSubject(s, c.subject))) out.push(c.subject); for (const s of [MATH, RW, BWP, ...(window.WWEnCourse ? [EN] : []), ...(window.WWInfoCourse ? [INFO] : []), ...(window.WWTwaCourse ? [TWA] : []), ...(window.WWGeoCourse ? [GEO] : [])]) if (!out.some(x => sameSubject(x, s))) out.push(s); return out; };
+  const subjectList = () => { const out = [VOCAB]; for (const c of data.catalogs) if (!out.some(s => sameSubject(s, c.subject))) out.push(c.subject); for (const s of [MATH, RW, BWP, ...(window.WWEnCourse ? [EN] : []), ...(window.WWInfoCourse ? [INFO] : []), ...(window.WWTwaCourse ? [TWA] : []), ...(window.WWGeoCourse ? [GEO] : []), ...(window.WWKomdCourse ? [KOMD] : [])]) if (!out.some(x => sameSubject(x, s))) out.push(s); return out; };
   const subjectCatalogs = (name = subject) => data.catalogs.filter(c => sameSubject(c.subject, name));
   const subjectEmoji = name => sameSubject(name, VOCAB) ? '🇪🇸' : SUBJECT_EMOJI[C.normalize(name)] || subjectCatalogs(name)[0]?.emoji || '📘';
   const currentCatalog = () => data.catalogs.find(c => c.id === catalogId);
@@ -534,7 +535,7 @@
       setSubjectsOpen(subjectsOpen, true, true);
       moveSubjectThumb();
     }
-    const vocab = sameSubject(subject, VOCAB), math = sameSubject(subject, MATH), rw = sameSubject(subject, RW), bwp = sameSubject(subject, BWP), en = !!window.WWEnCourse && sameSubject(subject, EN), info = !!window.WWInfoCourse && sameSubject(subject, INFO), twa = !!window.WWTwaCourse && sameSubject(subject, TWA), geo = !!window.WWGeoCourse && sameSubject(subject, GEO);
+    const vocab = sameSubject(subject, VOCAB), math = sameSubject(subject, MATH), rw = sameSubject(subject, RW), bwp = sameSubject(subject, BWP), en = !!window.WWEnCourse && sameSubject(subject, EN), info = !!window.WWInfoCourse && sameSubject(subject, INFO), twa = !!window.WWTwaCourse && sameSubject(subject, TWA), geo = !!window.WWGeoCourse && sameSubject(subject, GEO), komd = !!window.WWKomdCourse && sameSubject(subject, KOMD);
     if ($('#nav-vocab').hidden !== !vocab) $('#nav-vocab').hidden = !vocab;
     if ($('#nav-math').hidden !== !math) $('#nav-math').hidden = !math;
     if ($('#nav-rw').hidden !== !rw) $('#nav-rw').hidden = !rw;
@@ -548,8 +549,10 @@
     document.body.classList.toggle('subject-twa', twa);
     const navGeo = $('#nav-geo'); if (navGeo && navGeo.hidden !== !geo) navGeo.hidden = !geo;
     document.body.classList.toggle('subject-geo', geo);
+    const navKomd = $('#nav-komd'); if (navKomd && navKomd.hidden !== !komd) navKomd.hidden = !komd;
+    document.body.classList.toggle('subject-komd', komd);
     document.body.classList.toggle('subject-en', en);
-    if ($('#nav-qa').hidden !== (vocab || math || rw || bwp || en || info || twa || geo)) $('#nav-qa').hidden = vocab || math || rw || bwp || en || info || twa || geo;
+    if ($('#nav-qa').hidden !== (vocab || math || rw || bwp || en || info || twa || geo || komd)) $('#nav-qa').hidden = vocab || math || rw || bwp || en || info || twa || geo || komd;
     $('#nav-vocab-catalogs').hidden = !subjectCatalogs(VOCAB).length;
     try { localStorage.setItem(SUBJECT_KEY, subject); } catch {}
   }
@@ -560,6 +563,8 @@
     thumb.style.transform = `translate(${active.offsetLeft || 0}px, ${active.offsetTop || 0}px)`;
     thumb.style.width = `${active.offsetWidth || 0}px`; thumb.style.height = `${active.offsetHeight || 0}px`;
     if (instant) { void thumb.offsetWidth; thumb.style.transition = ''; }
+    // Phone header: the subjects are one scrolling row, so bring the active one into view.
+    if (el.scrollWidth > el.clientWidth + 1) el.scrollTo?.({ left: active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2, behavior: instant || reduced() ? 'auto' : 'smooth' });
   }
   // The subject list folds down to the active subject (sidebar wider than 540 px; the phone header keeps its scrolling row).
   // Opening ripples outward from the active tab, closing folds every tab toward it like paper; --dl is each tab's delay.
@@ -1061,6 +1066,7 @@
       if (backup.info && INFO_CORE) data.info = INFO_CORE.validateProgress(C.mergeMath(data.info, backup.info));
       if (backup.twa && TWA_CORE) data.twa = TWA_CORE.validateProgress(C.mergeMath(data.twa, backup.twa));
       if (backup.geo && GEO_CORE) data.geo = GEO_CORE.validateProgress(C.mergeMath(data.geo, backup.geo));
+      if (backup.komd && KOMD_CORE) data.komd = KOMD_CORE.validateProgress(C.mergeMath(data.komd, backup.komd));
       if (backup.en && EN_CORE) data.en = EN_CORE.validateProgress(C.mergeMath(data.en, backup.en));
       if (backup.rwt) data.rwt = RW_CORE.trainer.validate(C.mergeStates({ rwt: data.rwt }, { rwt: RW_CORE.trainer.validate(backup.rwt) }).rwt);
       if (backup.rwk && window.WWDrill) data.rwk = window.WWDrill.validate(C.mergeStates({ rwk: data.rwk }, { rwk: window.WWDrill.validate(backup.rwk) }).rwk);
@@ -1075,7 +1081,7 @@
   }
   function download(name, text, type) { const blob = new Blob([text], { type }); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
   function exportSet() { const s = currentSet(); download(s.title.replace(/[<>:"/\\|?*]/g, '-') + '.txt', '\uFEFF' + C.serializeTerms(s.terms), 'text/plain;charset=utf-8'); toast('Vokabelliste exportiert.'); }
-  function exportBackup() { download(`wortwechsel-sicherung-${localDate()}.json`, JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), sets: data.sets, dialogs: data.dialogs, grammar: data.grammar, catalogs: data.catalogs, math: data.math, rw: data.rw, rwt: data.rwt, bwp: data.bwp, en: data.en, info: data.info, twa: data.twa, geo: data.geo, rwk: data.rwk, settings: data.settings }, null, 2), 'application/json'); toast('Sicherung exportiert. Über „Neues Lernset“ wieder importieren.'); }
+  function exportBackup() { download(`wortwechsel-sicherung-${localDate()}.json`, JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), sets: data.sets, dialogs: data.dialogs, grammar: data.grammar, catalogs: data.catalogs, math: data.math, rw: data.rw, rwt: data.rwt, bwp: data.bwp, en: data.en, info: data.info, twa: data.twa, geo: data.geo, komd: data.komd, rwk: data.rwk, settings: data.settings }, null, 2), 'application/json'); toast('Sicherung exportiert. Über „Neues Lernset“ wieder importieren.'); }
   function confirmAction(title, text, label, fn) {
     const d = $('#confirm-dialog');
     d.innerHTML = `<div class="dialog-header"><h2 id="confirm-heading">${esc(title)}</h2><button class="icon-button" data-close="confirm-dialog" aria-label="Schließen">${icon('close')}</button></div><p>${esc(text)}</p><div class="dialog-footer"><button class="button secondary" data-close="confirm-dialog">Abbrechen</button><button class="button primary" id="confirm-action">${esc(label)}</button></div>`;
@@ -1091,12 +1097,13 @@
   const rwApp = window.WWMathApp.create({ ...courseCtx, catalogs: () => subjectCatalogs(RW) }, window.WWRwCourse);
   const bwpApp = window.WWMathApp.create({ ...courseCtx, catalogs: () => subjectCatalogs(BWP) }, window.WWBwpCourse);
   const geoApp = window.WWGeoCourse ? window.WWMathApp.create({ ...courseCtx, catalogs: () => subjectCatalogs(GEO) }, window.WWGeoCourse) : null;
+  const komdApp = window.WWKomdCourse ? window.WWMathApp.create({ ...courseCtx, catalogs: () => subjectCatalogs(KOMD) }, window.WWKomdCourse) : null;
   const twaApp = window.WWTwaCourse ? window.WWMathApp.create({ ...courseCtx, catalogs: () => subjectCatalogs(TWA) }, window.WWTwaCourse) : null;
   const infoApp = window.WWInfoCourse ? window.WWMathApp.create({ ...courseCtx, catalogs: () => subjectCatalogs(INFO) }, window.WWInfoCourse) : null;
   const enApp = window.WWEnCourse ? window.WWMathApp.create({ ...courseCtx, catalogs: () => subjectCatalogs(EN) }, window.WWEnCourse) : null;
   const trainerApp = window.WWTrainer.create({ ...courseCtx });
   const drillApp = window.WWDrill?.create({ ...courseCtx });
-  const courseApps = [mathApp, rwApp, bwpApp, enApp, infoApp, twaApp, geoApp, trainerApp, drillApp].filter(Boolean);
+  const courseApps = [mathApp, rwApp, bwpApp, enApp, infoApp, twaApp, geoApp, komdApp, trainerApp, drillApp].filter(Boolean);
   function appForView(v) { return courseApps.find(a => a.views.includes(v)); }
   function appForSubject(name = subject) { return courseApps.find(a => sameSubject(a.course.subject, name)); }
   document.addEventListener('click', e => {
@@ -1255,7 +1262,7 @@
     snapshot: () => data,
     canApply: () => !storageBlocked && !session?.current && !dlg && !gram && !qa && !qaTest && !courseApps.some(a => a.busy()) && !document.querySelector('dialog[open]'),
     apply(raw) {
-      const next = hydrate(raw); next.dialogs = mergeDialogs(next.dialogs); next.grammar = C.validateGrammarProgress(next.grammar); next.catalogs = withCatalogSeeds(next.catalogs); next.math = M.validateProgress(next.math); next.rw = RW_CORE.validateProgress(next.rw); next.rwt = RW_CORE.trainer.validate(next.rwt); next.bwp = BWP_CORE.validateProgress(next.bwp); if (EN_CORE) next.info = INFO_CORE ? INFO_CORE.validateProgress(next.info) : next.info; next.twa = TWA_CORE ? TWA_CORE.validateProgress(next.twa) : next.twa; next.geo = GEO_CORE ? GEO_CORE.validateProgress(next.geo) : next.geo; next.en = EN_CORE ? EN_CORE.validateProgress(next.en) : next.en; next.rwk = window.WWDrill ? window.WWDrill.validate(next.rwk) : (next.rwk || {});
+      const next = hydrate(raw); next.dialogs = mergeDialogs(next.dialogs); next.grammar = C.validateGrammarProgress(next.grammar); next.catalogs = withCatalogSeeds(next.catalogs); next.math = M.validateProgress(next.math); next.rw = RW_CORE.validateProgress(next.rw); next.rwt = RW_CORE.trainer.validate(next.rwt); next.bwp = BWP_CORE.validateProgress(next.bwp); if (EN_CORE) next.info = INFO_CORE ? INFO_CORE.validateProgress(next.info) : next.info; next.twa = TWA_CORE ? TWA_CORE.validateProgress(next.twa) : next.twa; next.geo = GEO_CORE ? GEO_CORE.validateProgress(next.geo) : next.geo; next.komd = KOMD_CORE ? KOMD_CORE.validateProgress(next.komd) : next.komd; next.en = EN_CORE ? EN_CORE.validateProgress(next.en) : next.en; next.rwk = window.WWDrill ? window.WWDrill.validate(next.rwk) : (next.rwk || {});
       data = next;
       if (!data.sets.some(s => s.id === selectedId)) selectedId = data.selectedId && data.sets.some(s => s.id === data.selectedId) ? data.selectedId : data.sets[0]?.id;
       applyingRemote = true; save(); applyingRemote = false;

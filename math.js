@@ -166,7 +166,12 @@
     const FOCUS_KEY = `wortwechsel.focus.${K}`;
     let focusOn = !!course.focus;
     try { if (course.focus && localStorage.getItem(FOCUS_KEY) === '0') focusOn = false; } catch {}
-    const activeIds = () => focusOn ? course.focus.topics : E.TOPIC_IDS;
+    // Optional parts (KOMD: Video, Audio): the chosen part limits overview, mixed rounds, question packs, cheat sheet and test. Kept per device.
+    const PART_KEY = `wortwechsel.part.${K}`;
+    let activePart = null;
+    try { activePart = course.parts?.find(x => x.id === localStorage.getItem(PART_KEY)) || null; } catch {}
+    const activeIds = () => activePart ? activePart.topics : focusOn ? course.focus.topics : E.TOPIC_IDS;
+    const partSwitch = page => course.parts ? `<div class="m-parts" role="group" aria-label="Teil wählen">${[{ id: '', label: 'Beides' }, ...course.parts].map(x => `<button type="button" data-action="m-part" data-pick="${x.id}" data-page="${page}" aria-pressed="${(activePart?.id || '') === x.id}">${esc(x.label)}</button>`).join('')}</div>` : '';
 
     function heroArt() {
       const f = x => 0.55 * Math.sin(x * 1.25) * 34 + 62 - x * 5, d = x => 0.55 * 1.25 * Math.cos(x * 1.25) * 34 - 5, X = x => 8 + x * 38;
@@ -186,11 +191,11 @@
       const p = progress(), s = E.stats(p, activeIds()), own = ctx.catalogs();
       const order = TOPICS.filter(t => activeIds().includes(t.id)).sort((a, b) => score(a.id) - score(b.id)), weakest = order[0], started = s.solved > 0 || Object.keys(p.topics).length > 0;
       $('#main').innerHTML = `<section class="page-intro"><div><h1>${esc(course.subject)}<span class="blue-dot">.</span></h1><p>${esc(course.line)}</p></div><button class="button primary" data-action="m-formulas">${icon('book')}${esc(course.sheetTitle || 'Formeln')}</button></section>
-        ${course.focus ? `<button type="button" class="m-focus-switch" data-action="m-focus" role="switch" aria-checked="${focusOn}"><span class="m-switch" aria-hidden="true"><i></i></span><span><strong>${esc(course.focus.label)}</strong><small>${esc(focusOn ? course.focus.note : 'Aus: Es wird aus allen Themen geübt, auch aus den Extras.')}</small></span></button>` : ''}
-        <section class="dashboard-grid"><div class="focus-card m-focus${course.focusClass ? ` ${course.focusClass}` : ''}"><div class="focus-copy"><div class="hero-tag"><span class="pulse-dot"></span>${started ? 'EMPFOHLEN' : 'LOS GEHT’S'}</div><h2>Gemischt üben</h2><p>8 Aufgaben aus ${focusOn ? 'dem SA-Stoff' : 'allen Themen'}, ${started ? `mehr von „${esc(weakest.title)}“` : 'die Schwächen zuerst'}. Fühlt sich schwerer an, bleibt aber länger.</p><div class="hero-actions"><button class="button white" data-action="m-mix">${icon('spark')}Üben${icon('arrow')}</button><button class="button glass" data-action="m-test">${icon('clock')}Test simulieren</button>${course.sequence ? `<button class="button glass" data-action="m-seq">${icon('cards')}${esc(course.sequenceShort || 'Abfragen')}</button>` : ''}</div></div>${heroArt()}</div>
+        ${partSwitch('home')}${course.focus ? `<button type="button" class="m-focus-switch" data-action="m-focus" role="switch" aria-checked="${focusOn}"><span class="m-switch" aria-hidden="true"><i></i></span><span><strong>${esc(course.focus.label)}</strong><small>${esc(focusOn ? course.focus.note : 'Aus: Es wird aus allen Themen geübt, auch aus den Extras.')}</small></span></button>` : ''}
+        <section class="dashboard-grid"><div class="focus-card m-focus${course.focusClass ? ` ${course.focusClass}` : ''}"><div class="focus-copy"><div class="hero-tag"><span class="pulse-dot"></span>${started ? 'EMPFOHLEN' : 'LOS GEHT’S'}</div><h2>Gemischt üben</h2><p>8 Aufgaben aus ${activePart ? `dem Teil ${esc(activePart.label)}` : focusOn ? 'dem SA-Stoff' : 'allen Themen'}, ${started ? `mehr von „${esc(weakest.title)}“` : 'die Schwächen zuerst'}. Fühlt sich schwerer an, bleibt aber länger.</p><div class="hero-actions"><button class="button white" data-action="m-mix">${icon('spark')}Üben${icon('arrow')}</button><button class="button glass" data-action="m-test">${icon('clock')}Test simulieren</button>${course.sequence ? `<button class="button glass" data-action="m-seq">${icon('cards')}${esc(course.sequenceShort || 'Abfragen')}</button>` : ''}</div></div>${heroArt()}</div>
         <aside class="progress-card qa-progress-card"><div class="section-kicker">DEIN STAND ${icon('chart')}</div><div class="qa-progress-body">${ring(s.progress, 'gelernt')}${levelLegend(s)}</div><div class="stat-duo"><div><span class="stat-icon flame">${icon('flame')}</span><strong>${streak()} <small>${streak() === 1 ? 'Tag' : 'Tage'}</small></strong><p>in Folge gelernt</p></div><div><span class="stat-icon lavender">${icon('clock')}</span><strong>${p.test.at ? `${p.test.last}<small>%</small>` : '–'}</strong><p>${p.test.at ? 'letzter Test' : 'noch kein Test'}</p></div></div></aside></section>
         ${course.homeExtra ? course.homeExtra() : ''}
-        ${topicGroups().map(([group, list], gi) => `<section class="library-section${gi ? ' m-group' : ''}${focusOn && list.every(t => !activeIds().includes(t.id)) ? ' m-off' : ''}"><div class="section-heading"><div><h2>${esc(group || 'Themen')} <span class="count-badge">${list.length}</span></h2></div></div><div class="set-grid m-topic-grid">${list.map(t => { const i = TOPICS.indexOf(t), sc = score(t.id); return `<article class="set-card" style="--i:${i}"><div class="set-card-top"><div class="set-emoji tone-${i % 3}">${fig(t.id)}</div>${levelChip(t.id)}</div><button class="set-title" data-action="m-topic" data-topic="${t.id}">${esc(t.title)}</button><div class="set-meta">${esc(t.sub)}</div><div class="set-progress-label"><span>Fortschritt</span><strong>${sc}%</strong></div><div class="mini-progress"><span style="width:${sc}%"></span></div><div class="set-card-footer"><button class="text-button" data-action="m-topic" data-topic="${t.id}">Verstehen und üben</button><button class="round-button" data-action="m-start" data-topic="${t.id}" aria-label="${esc(t.title)} üben">${icon('arrow')}</button></div></article>`; }).join('')}</div></section>`).join('')}
+        ${topicGroups().filter(([, list]) => !activePart || list.some(t => activePart.topics.includes(t.id))).map(([group, list], gi) => `<section class="library-section${gi ? ' m-group' : ''}${focusOn && list.every(t => !activeIds().includes(t.id)) ? ' m-off' : ''}"><div class="section-heading"><div><h2>${esc(group || 'Themen')} <span class="count-badge">${list.length}</span></h2></div></div><div class="set-grid m-topic-grid">${list.map(t => { const i = TOPICS.indexOf(t), sc = score(t.id); return `<article class="set-card" style="--i:${i}"><div class="set-card-top"><div class="set-emoji tone-${i % 3}">${fig(t.id)}</div>${levelChip(t.id)}</div><button class="set-title" data-action="m-topic" data-topic="${t.id}">${esc(t.title)}</button><div class="set-meta">${esc(t.sub)}</div><div class="set-progress-label"><span>Fortschritt</span><strong>${sc}%</strong></div><div class="mini-progress"><span style="width:${sc}%"></span></div><div class="set-card-footer"><button class="text-button" data-action="m-topic" data-topic="${t.id}">Verstehen und üben</button><button class="round-button" data-action="m-start" data-topic="${t.id}" aria-label="${esc(t.title)} üben">${icon('arrow')}</button></div></article>`; }).join('')}</div></section>`).join('')}
         ${own.length ? `<section class="library-section"><div class="section-heading"><div><h2>Eigene Fragenkataloge <span class="count-badge">${own.length}</span></h2></div></div><div class="set-grid">${own.map(c => `<article class="set-card"><div class="set-card-top"><div class="set-emoji tone-0">${esc(c.emoji)}</div></div><button class="set-title" data-action="qa-open" data-catalog="${esc(c.id)}">${esc(c.title)}</button><div class="set-card-footer"><button class="text-button" data-action="qa-open" data-catalog="${esc(c.id)}">Fragen ansehen</button></div></article>`).join('')}</div></section>` : ''}`;
     }
     function topicPage(id) {
@@ -210,8 +215,8 @@
     function formulas() {
       leave(); shell(`${K}-formulas`, course.sheetTitle || 'Formeln');
       $('#main').innerHTML = `<section class="page-intro"><div><h1>${esc(course.sheetTitle || 'Formeln')}<span class="blue-dot">.</span></h1><p>Alles Wichtige für den Test auf einer Seite.</p></div></section>
-        ${course.cheatSheet ? course.cheatSheet() : ''}
-        ${TOPICS.map(t => `<section class="m-section"><h2>${esc(t.title)}</h2><div class="m-rules">${t.rules.map(([title, formula, text], i) => `<article class="m-rule" style="--i:${i}"><span>${esc(title)}</span><div class="m-formula">${rich(formula)}</div><p>${rich(text)}</p></article>`).join('')}</div></section>`).join('')}`;
+        ${partSwitch('formulas')}${course.cheatSheet ? course.cheatSheet(activeIds()) : ''}
+        ${TOPICS.filter(t => !activePart || activePart.topics.includes(t.id)).map(t => `<section class="m-section"><h2>${esc(t.title)}</h2><div class="m-rules">${t.rules.map(([title, formula, text], i) => `<article class="m-rule" style="--i:${i}"><span>${esc(title)}</span><div class="m-formula">${rich(formula)}</div><p>${rich(text)}</p></article>`).join('')}</div></section>`).join('')}`;
     }
 
     // ---- Interactive answers ----
@@ -419,7 +424,7 @@
     function startRound(o) {
       leave();
       // o.seq: the course's own question list (course.sequence), asked one after another like a test, answered and graded right away.
-      const list = o.seq ? course.sequence({ only: o.only, shuffle: o.shuffle }).map(task => ({ topic: task.topic, task })) : o.gen ? Array.from({ length: 5 }, () => ({ topic: E.genById(o.gen).topic, gen: o.gen })) : o.topic ? Array.from({ length: 8 }, () => ({ topic: o.topic })) : E.planMix(progress(), 8, Math.random, Date.now(), activeIds()).map(topic => ({ topic }));
+      const list = o.seq ? course.sequence({ only: o.only, shuffle: o.shuffle, topics: activeIds() }).map(task => ({ topic: task.topic, task })) : o.gen ? Array.from({ length: 5 }, () => ({ topic: E.genById(o.gen).topic, gen: o.gen })) : o.topic ? Array.from({ length: 8 }, () => ({ topic: o.topic })) : E.planMix(progress(), 8, Math.random, Date.now(), activeIds()).map(topic => ({ topic }));
       round = { plan: list, i: 0, used: [], results: [], right: 0, helped: 0, wrong: 0, extra: 0, title: o.seq ? (course.sequenceTitle || 'Abfragen') : o.gen ? E.genById(o.gen).label : o.topic ? topicById(o.topic).title : 'Gemischt üben', topic: o.topic || (o.gen ? E.genById(o.gen).topic : null), opts: o, start: Object.fromEntries(E.TOPIC_IDS.map(id => [id, score(id)])) };
       if (list[0]?.task?.pack != null) {
         const plans = [];
@@ -455,7 +460,7 @@
     const interactive = t => ['pick', 'tangent', 'zones', 'sketch'].includes(t.answer.type);
     const plotsHtml = (t, pid) => `<div data-plots="${pid}">${(t.plots || []).map((s, i) => `<div class="m-plot-wrap" data-plot="${i}">${plotSvg(s)}</div>`).join('')}</div>`;
     function taskBody(t, pid) {
-      const ask = `<h1 class="m-ask">${rich(t.ask)}</h1>`, lead = `${t.lead ? `<p class="m-lead">${rich(t.lead)}</p>` : ''}${t.snippet && M.ext.snippet ? M.ext.snippet(t.snippet) : ''}`;
+      const ask = `<h1 class="m-ask">${rich(t.ask)}</h1>`, lead = `${t.lead ? `<p class="m-lead">${rich(t.lead)}</p>` : ''}${t.snippet && M.ext.snippet ? M.ext.snippet(t.snippet) : ''}${t.figure && course.figure ? course.figure(t.figure) : ''}`;
       return interactive(t) ? `${lead}${tableHtml(t.table)}${ask}${plotsHtml(t, pid)}<div data-answer="${pid}">${answerHtml(t, pid)}</div>` : `${lead}${tableHtml(t.table)}${plotsHtml(t, pid)}${ask}<div data-answer="${pid}">${answerHtml(t, pid)}</div>`;
     }
     function drawTask() {
@@ -554,14 +559,14 @@
     function testSetup() {
       leave(); shell(`${K}-test`, 'Test simulieren');
       const p = progress().test, option = (size, big, title, text) => `<button class="qa-test-option" data-action="m-exam-start" data-size="${size}"><span class="qa-test-big">${big}</span><strong>${title}</strong><small>${text}</small><span class="qa-test-go">${icon('arrow')}</span></button>`;
-      $('#main').innerHTML = `<button class="back-link" data-action="m-home">${icon('back')} ${esc(course.subject)}</button><section class="qa-test-intro"><div class="eyebrow">${icon('clock')} TEST SIMULIEREN</div><h1>Wie im echten Test<span class="blue-dot">.</span></h1><p>${esc(course.testIntro)}</p><div class="qa-test-options">${course.testSizes.map(x => option(...x)).join('')}</div>${p.at ? `<p class="qa-test-best">Bester Test: <strong>${p.best}%</strong> · Letzter: <strong>${p.last}%</strong></p>` : ''}</section>`;
+      $('#main').innerHTML = `<button class="back-link" data-action="m-home">${icon('back')} ${esc(course.subject)}</button><section class="qa-test-intro"><div class="eyebrow">${icon('clock')} TEST SIMULIEREN</div><h1>Wie im echten Test<span class="blue-dot">.</span></h1><p>${esc(course.testIntro)}</p>${partSwitch('test')}<div class="qa-test-options">${course.testSizes.map(x => option(...x)).join('')}</div>${p.at ? `<p class="qa-test-best">Bester Test: <strong>${p.best}%</strong> · Letzter: <strong>${p.last}%</strong></p>` : ''}</section>`;
     }
     const allParts = () => exam.data.tasks.flatMap(t => t.parts);
     const clockText = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     const partHtml = p => `<section class="m-part" data-part-box="${p.id}"><div class="m-part-head"><span class="m-part-label">${p.label})</span><div class="m-part-ask">${rich(p.ask)}</div><span class="qa-points">${p.points} P.</span></div>${p.snippet && M.ext.snippet ? M.ext.snippet(p.snippet) : ''}${tableHtml(p.table)}${plotsHtml(p, p.id)}<div data-answer="${p.id}">${answerHtml(p, p.id)}</div><div class="m-part-result" data-result="${p.id}"></div></section>`;
     function startExam(size) {
       leave();
-      exam = { data: E.buildTest(Math.floor(Math.random() * 2 ** 31), size, { focus: focusOn }), phase: 'write', started: Date.now(), seconds: 0, awarded: {}, results: {} };
+      exam = { data: E.buildTest(Math.floor(Math.random() * 2 ** 31), size, { focus: focusOn, topics: activeIds() }), phase: 'write', started: Date.now(), seconds: 0, awarded: {}, results: {} };
       drawExam();
     }
     function drawExam() {
@@ -710,6 +715,7 @@
         case 'm-mix': return guarded(() => startRound({}));
         case 'm-seq': return course.sequence ? guarded(() => startRound({ seq: true, only: btn.dataset.only ? btn.dataset.only.split(',').map(Number) : null, shuffle: btn.dataset.order === 'mix' })) : undefined;
         case 'm-focus': focusOn = !focusOn; try { localStorage.setItem(FOCUS_KEY, focusOn ? '1' : '0'); } catch {} return home();
+        case 'm-part': activePart = course.parts?.find(x => x.id === btn.dataset.pick) || null; try { localStorage.setItem(PART_KEY, activePart?.id || ''); } catch {} return ({ home, formulas, test: testSetup })[btn.dataset.page]?.();
         case 'm-formulas': return guarded(() => transition(formulas));
         case 'm-test': return guarded(() => transition(testSetup));
         case 'm-exam-start': return startExam(btn.dataset.size);

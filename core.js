@@ -319,6 +319,7 @@
     if (base?.info || other?.info) out.info = mergeMath(base?.info, other?.info);
     if (base?.twa || other?.twa) out.twa = mergeMath(base?.twa, other?.twa);
     if (base?.geo || other?.geo) out.geo = mergeMath(base?.geo, other?.geo);
+    if (base?.komd || other?.komd) out.komd = mergeMath(base?.komd, other?.komd);
     if (base?.rwk || other?.rwk) {
       // "Buchungen merken" cards: per card the newer entry wins.
       out.rwk = { ...(other?.rwk || {}) };

@@ -1,0 +1,93 @@
+/* KOMD (Video and Audio): hero, part switch, task figures, labs, folded cheat sheet. Body class subject-komd is set in app.js. */
+.komd-focus{background:linear-gradient(125deg,#2a1a3f,#7a35d8 55%,#e0623f)}
+.komd-art .ko-h-frame{fill:#ffffff24;stroke:#fff;stroke-width:3}
+.komd-art .ko-h-play{fill:#fff}
+.komd-art .ko-h-bar{fill:#ffd27a}
+
+/* Part switch (Beides / Video / Audio), drawn by math.js for courses with parts. */
+.m-parts{display:inline-flex;gap:4px;margin:0 0 18px;padding:4px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.m-parts button{min-height:40px;padding:8px 20px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:600 14.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;transition:background .2s,color .2s}
+.m-parts button:hover{color:var(--text)}
+.m-parts button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 22%,var(--surface));color:color-mix(in srgb,var(--accent) 55%,var(--text))}
+.m-parts button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.subject-komd .m-compare .qa-answer p,.subject-komd .m-steps li{white-space:pre-line}
+.subject-komd .m-compare .qa-answer p{line-height:1.6}
+
+/* Figures in tasks */
+.ko-fig{display:grid;gap:10px;margin:6px 0 18px}
+.ko-fig-polar{justify-items:center}
+.ko-wave-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.ko-scope{margin-top:12px}
+.ko-wave-row svg,.ko-scope{display:block;width:100%;border-radius:12px;background:var(--surface-raised)}
+.ko-axis{fill:none;stroke:var(--border);stroke-width:1.5}
+.ko-wave{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
+.ko-period{fill:none;stroke:#e0713f;stroke-width:2}
+.ko-period-t{font:600 9.5px 'DM Sans',system-ui,sans-serif;fill:var(--muted)}
+.ko-polar{display:block;width:100%;max-width:240px;margin:0 auto}
+.ko-grid{fill:none;stroke:var(--border);stroke-width:1.2}
+.ko-shape{fill:color-mix(in srgb,var(--accent) 24%,transparent);stroke:var(--accent);stroke-width:2.5}
+.ko-mic{fill:var(--text)}
+.ko-ray{stroke:#e0713f;stroke-width:2;stroke-dasharray:4 4}
+.ko-src{fill:#e0713f}
+.ko-polar text,.ko-room text{font:600 11px 'DM Sans',system-ui,sans-serif;fill:var(--muted)}
+.ko-polar text{text-anchor:middle}
+
+/* Labs */
+.ko-row{display:grid;gap:6px;margin-top:14px;font-size:14.5px}
+.ko-row input{width:100%;min-height:28px;accent-color:var(--accent)}
+.ko-chips,.ko-btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ko-btns .button{margin:0}
+.ko-res{margin-top:14px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));font-size:14.5px;line-height:1.55}
+.ko-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:22px;align-items:center}
+.ko-meter{height:12px;margin-top:14px;border-radius:6px;background:var(--border);overflow:hidden}
+.ko-meter i{display:block;height:100%;border-radius:6px;background:#3fae6b;transition:width .2s}
+.ko-meter.clip i{background:#e5484d}
+.ko-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--muted)}
+.ko-legend span::before{content:'';display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:currentColor}
+.ko-legend .a::before{background:#e0713f}
+.ko-legend .b::before{background:#8a5cf6}
+.ko-legend .c::before{background:#4f9bd6}
+.ko-a{fill:#e0713f}
+.ko-b{fill:#8a5cf6}
+.ko-c{fill:#4f9bd6}
+.ko-c2{fill:#2b6a9c}
+.ko-depth,.ko-room{display:block;width:100%;max-width:560px;margin:12px auto 0;border-radius:14px;background:var(--surface-raised)}
+.ko-sky{fill:color-mix(in srgb,#4f9bd6 16%,var(--surface))}
+.ko-ground{fill:color-mix(in srgb,#3fae6b 26%,var(--surface))}
+.ko-zoom{max-width:440px;margin:14px auto 0;padding:16px;border:1px solid var(--border);border-radius:20px;background:var(--surface-raised)}
+.ko-lcd{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:#17251c;color:#b9f5c8;font:600 14px ui-monospace,Consolas,monospace}
+.ko-lcd>div:first-child{display:flex;justify-content:space-between;min-height:20px}
+.ko-lcd .ko-meter{margin-top:6px;background:#2c4434}
+.ko-keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.ko-keys button{min-height:44px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:700 13.5px 'DM Sans',system-ui,sans-serif;cursor:pointer}
+.ko-keys button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--surface));color:color-mix(in srgb,var(--accent) 55%,var(--text))}
+.ko-keys button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ko-keys .rec{grid-column:1/-1;color:#d92d36}
+.ko-keys .rec.on{border-color:#d92d36;background:#d92d36;color:#fff}
+.ko-keys .rec.blink{animation:ko-blink 1s infinite}
+@keyframes ko-blink{0%,49%{background:#d92d36;color:#fff}50%,100%{background:var(--surface);color:#d92d36}}
+
+/* Cheat sheet */
+.ko-note{margin:0 0 4px;font-size:14px;line-height:1.55;color:var(--muted)}
+.ko-fold{margin-top:10px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.ko-fold summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;padding:12px 16px;font-weight:700;cursor:pointer;list-style:none}
+.ko-fold summary::-webkit-details-marker{display:none}
+.ko-fold summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:16px}
+.ko-fold summary small{font-weight:600;color:var(--muted);white-space:nowrap}
+.ko-fold summary small::after{content:'+';margin-left:10px;font-size:17px}
+.ko-fold[open] summary small::after{content:'−'}
+.ko-q{padding:14px 16px;border-top:1px solid var(--border)}
+.ko-q h3{margin:0;font-size:15px;line-height:1.4}
+.ko-q h3 span{display:block;font-size:12px;font-weight:700;color:color-mix(in srgb,var(--accent) 65%,var(--text))}
+.ko-q .ko-short{margin:8px 0 0;color:var(--text);font-size:14.5px;font-weight:600;line-height:1.6}
+.ko-q .ko-why{margin:6px 0 0;font-size:13.5px;line-height:1.55;color:var(--muted)}
+
+@media (max-width:700px){
+  .m-parts{display:flex}
+  .m-parts button{flex:1;padding:8px 6px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ko-keys .rec.blink{animation:none;background:#d92d3633}
+  .ko-meter i{transition:none}
+}
