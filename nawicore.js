@@ -16,10 +16,11 @@
   const { mc, makeRng } = M.kit;
   const GENS = [];
   const gen = (id, topic, label, min, max, rank, make) => GENS.push({ id, topic, label, min, max, rank, make });
+  // "Moleküle" is the page "Aufbau & Eigenschaften der biologischen Moleküle" (Wiederholung 16.12.). It comes first and is the default part.
   const PARTS = [
+    { id: 'mol', label: 'Moleküle', topics: ['mol', 'carbon'] },
     { id: 'leben', label: 'Lebewesen', topics: ['bio', 'life', 'reiche', 'tiere'] },
     { id: 'zelle', label: 'Zelle', topics: ['ebenen', 'euk', 'zelle', 'mito', 'er'] },
-    { id: 'mol', label: 'Moleküle', topics: ['mol', 'carbon'] },
   ];
   const TOPIC_IDS = PARTS.flatMap(p => p.topics);
   const partOf = topic => PARTS.find(p => p.topics.includes(topic));
@@ -202,7 +203,7 @@
   const MOLS = [it('Aminosäuren', 'aminos'), it('Saccharide (Zucker)', 'sacchar', 'zucker'), it('Lipide (Fette, Wachse)', 'lipid', 'fett', 'wachs'), it('Nukleotide', 'nukleotid', 'nucleotid')];
   L('mol', 4, 'Nenne die 4 Gruppen biologischer Moleküle aus der Wiederholung.', MOLS, 4, 'Aminosäuren bauen Proteine, Nukleotide bauen DNS und RNS.', WH,
     [{ keys: ['protein', 'eiweiss'], msg: 'Proteine sind die großen Moleküle. Ihre Bausteine heißen **Aminosäuren**.' }, { keys: ['dns', 'dna', 'rns', 'rna'], msg: 'Die Bausteine von DNS und RNS heißen **Nukleotide**.' }]);
-  T('mol', 2, 'Zu welchem Gebiet gehören die Moleküle einer Zelle? Was sind sie chemisch?', ['Zur organischen Chemie:', 'Kohlenwasserstoffe (Kohlenstoffverbindungen).'], [[/organisch/, 'organisch'], [/kohlen/, 'Kohlenwasserstoffe']], 'Organisch heißt: Das Gerüst besteht aus Kohlenstoff.', WH);
+  T('mol', 2, 'Zu welchem Gebiet gehören die Moleküle einer Zelle? Was sind sie chemisch?', ['Zur organischen Biologie (Chemie):', 'Kohlenwasserstoffe.'], [[/organisch/, 'organisch'], [/kohlen/, 'Kohlenwasserstoffe']], 'Organisch heißt: Das Gerüst besteht aus Kohlenstoff.', WH);
   T('mol', 1, 'Woraus sind Proteine aufgebaut?', ['Aus Aminosäuren.'], [[/aminos/, 'Aminosäuren']], 'Proteine heißen auch Eiweiße.', `${WH} und ${ER}`);
   T('mol', 1, 'Was sind die Bausteine von DNS und RNS?', ['Nukleotide.'], [[/nu[ck]leotid/, 'Nukleotide']], 'DNS = Desoxyribonukleinsäure, RNS = Ribonukleinsäure.', WH);
   T('mol', 2, 'Was sind Saccharide, was sind Lipide?', ['Saccharide: Zucker', 'Lipide: Fette und Wachse'],
