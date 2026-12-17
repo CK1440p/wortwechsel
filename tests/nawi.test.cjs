@@ -54,7 +54,7 @@ test('nawi: the right answer is accepted, a wrong one is not', () => {
   });
 });
 test('nawi: three parts, every topic has each stage and at least 4 questions', () => {
-  assert.deepEqual(K.PARTS.map(p => [p.id, p.topics.length]), [['leben', 4], ['zelle', 5], ['mol', 2]]);
+  assert.deepEqual(K.PARTS.map(p => [p.id, p.topics.length]), [['mol', 2], ['leben', 4], ['zelle', 5]]);
   for (const topic of K.TOPIC_IDS) { for (const stage of [1, 2, 3]) assert.equal(K.pickGen(topic, stage).topic, topic, `${topic} ${stage}`); assert.ok(K.Q.filter(q => q.topic === topic).length >= 4, topic); }
 });
 test('nawi: every short test answer passes its own grading and stays short', () => {
@@ -145,11 +145,12 @@ test('NAWI is its own subject with three parts, labs and a folded cheat sheet', 
   const a = app(), cards = () => a.document.querySelectorAll('.m-topic-grid .set-card').length;
   a.click('[data-subject="NAWI"]');
   assert.equal(a.$('#nav-nawi').hidden, false); assert.equal(a.$('#nav-komd').hidden, true); assert.equal(a.$('#nav-qa').hidden, true);
-  assert.equal(a.document.body.classList.contains('subject-nawi'), true); assert.equal(cards(), 11);
+  assert.equal(a.document.body.classList.contains('subject-nawi'), true);
+  assert.equal(a.$('[data-action="m-part"][data-pick="mol"]').getAttribute('aria-pressed'), 'true'); assert.equal(cards(), 2);
   assert.equal(a.$('[data-action="m-part"][data-pick=""]').textContent, 'Alles');
-  a.click('[data-action="m-part"][data-pick="mol"]'); assert.equal(cards(), 2);
   a.click('#nav-nawi-formulas'); assert.equal(a.document.querySelectorAll('.ko-fold').length, 2);
-  a.click('[data-action="m-part"][data-pick=""]');
+  a.click('#nav-nawi [data-action="m-home"]'); a.click('[data-action="m-part"][data-pick=""]'); assert.equal(cards(), 11);
+  const back = app(a.store); back.click('[data-subject="NAWI"]'); assert.equal(back.document.querySelectorAll('.m-topic-grid .set-card').length, 11);
   const open = topic => { a.click('#nav-nawi [data-action="m-home"]'); a.click(`[data-action="m-topic"][data-topic="${topic}"]`); };
   for (const t of K.TOPIC_IDS) { open(t); assert.match(a.text(), /Das Wichtigste/); }
   open('zelle');
@@ -160,7 +161,7 @@ test('NAWI is its own subject with three parts, labs and a folded cheat sheet', 
 });
 test('NAWI: questions are graded and saved, the test runs', () => {
   const a = app();
-  a.click('[data-subject="NAWI"]'); a.click('[data-action="m-part"][data-pick="mol"]'); a.click('#nav-nawi-seq');
+  a.click('[data-subject="NAWI"]'); a.click('#nav-nawi-seq');
   assert.match(a.$('.qa-card-meta .qa-chip').textContent, /^Moleküle 1 · 4 Punkte$/);
   ['Lipide', 'Zucker', 'Nukleotide', 'Aminosäuren'].forEach((v, i) => { const inp = a.document.querySelectorAll('[data-answer="main"] input')[i]; inp.value = v; a.fire(inp, 'input'); });
   a.click('[data-action="m-check"]'); assert.equal(a.$('#m-verdict strong').textContent, 'Richtig.');

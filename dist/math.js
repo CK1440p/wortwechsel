@@ -166,10 +166,11 @@
     const FOCUS_KEY = `wortwechsel.focus.${K}`;
     let focusOn = !!course.focus;
     try { if (course.focus && localStorage.getItem(FOCUS_KEY) === '0') focusOn = false; } catch {}
-    // Optional parts (KOMD: Video, Audio): the chosen part limits overview, mixed rounds, question packs, cheat sheet and test. Kept per device.
+    // Optional parts (KOMD: Video, Audio): the chosen part limits overview, mixed rounds, question packs, cheat sheet and test. Kept per device;
+    // course.defaultPart is chosen until the learner picks something else (NAWI: the Moleküle page).
     const PART_KEY = `wortwechsel.part.${K}`;
     let activePart = null;
-    try { activePart = course.parts?.find(x => x.id === localStorage.getItem(PART_KEY)) || null; } catch {}
+    try { const saved = localStorage.getItem(PART_KEY); activePart = course.parts?.find(x => x.id === (saved ?? course.defaultPart)) || null; } catch {}
     const activeIds = () => activePart ? activePart.topics : focusOn ? course.focus.topics : E.TOPIC_IDS;
     const partSwitch = page => course.parts ? `<div class="m-parts" role="group" aria-label="Teil wählen">${[{ id: '', label: course.allLabel || 'Beides' }, ...course.parts].map(x => `<button type="button" data-action="m-part" data-pick="${x.id}" data-page="${page}" aria-pressed="${(activePart?.id || '') === x.id}">${esc(x.label)}</button>`).join('')}</div>` : '';
 

@@ -173,9 +173,9 @@
   };
 
   window.WWNawiCourse = {
-    key: 'nawi', subject: 'NAWI', engine: N, topics: TOPICS, parts: N.PARTS, allLabel: 'Alles', fig, art, cheatSheet, labs: LABS, sheetTitle: 'Lernzettel', focusClass: 'nawi-focus',
+    key: 'nawi', subject: 'NAWI', engine: N, topics: TOPICS, parts: N.PARTS, allLabel: 'Alles', defaultPart: 'mol', fig, art, cheatSheet, labs: LABS, sheetTitle: 'Lernzettel', focusClass: 'nawi-focus',
     sequence: o => N.sequence(o), sequenceTitle: 'SA-Fragen abfragen', sequenceShort: 'Abfragen',
-    line: 'Biologie: Lebewesen, Zelle, Moleküle', examTitle: 'NAWI-Test',
+    line: 'Biologie: Moleküle (Wiederholung), Lebewesen, Zelle', examTitle: 'NAWI-Test',
     testIntro: 'Wähl einen Teil oder alles. Aufzählungen werden automatisch korrigiert, Erklärungen vergleichst du am Ende und hakst die Punkte selbst ab.',
     testSizes: [['full', 12, 'Ganzer Test', '12 Fragen · etwa 35 Minuten'], ['short', 6, 'Kurztest', '6 Fragen · etwa 15 Minuten']],
   };
