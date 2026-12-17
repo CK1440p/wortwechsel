@@ -1,0 +1,61 @@
+/* NAWI (Biologie): hero, labs (cell, cube, carbon). The cheat sheet reuses the folded cards of komd.css (.ko-fold, .ko-q). */
+.nawi-focus{background:linear-gradient(125deg,#0f3b2e,#1f9a6a 55%,#c9d84a)}
+.nawi-art .nw-h-cell{fill:#ffffff1f;stroke:#fff;stroke-width:3}
+.nawi-art .nw-h-kern{fill:#ffffff40;stroke:#fff;stroke-width:2.5}
+.nawi-art .nw-h-nuc{fill:#fff}
+.nawi-art .nw-h-mito{fill:#ffd27a;stroke:#fff;stroke-width:2}
+.nawi-art .nw-h-cris{fill:none;stroke:#b8631d;stroke-width:1.8;stroke-linejoin:round}
+
+.subject-nawi .m-compare .qa-answer p,.subject-nawi .m-steps li{white-space:pre-line}
+
+.nw-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.nw-row{display:grid;gap:6px;margin-top:14px;font-size:14.5px}
+.nw-row input{width:100%;min-height:28px;accent-color:var(--accent)}
+.nw-res{margin-top:14px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));font-size:14.5px;line-height:1.55}
+.nw-again{margin:8px 0 0}
+
+/* Cell */
+.nw-cell-wrap{border-radius:16px;background:var(--surface-raised);padding:8px}
+.nw-cell{display:block;width:100%;max-width:560px;margin:0 auto}
+.nw-o{cursor:pointer;outline:none;transition:opacity .2s}
+.nw-o *{transition:fill .2s,stroke .2s}
+.nw-cyto ellipse{fill:color-mix(in srgb,#1f9a6a 10%,var(--surface))}
+.nw-mem .nw-mem-line{fill:none;stroke:#1f9a6a;stroke-width:5}
+.nw-mem .nw-hit{fill:none;stroke:transparent;stroke-width:16}
+.nw-kern circle{fill:color-mix(in srgb,#7a5be0 30%,var(--surface));stroke:#7a5be0;stroke-width:3}
+.nw-kern .nw-nucleolus{fill:#7a5be0;stroke:none}
+.nw-rer path,.nw-ser path,.nw-golgi path{fill:none;stroke-width:5;stroke-linecap:round}
+.nw-rer path{stroke:#3a8fd8}
+.nw-rer .nw-dots circle,.nw-ribo circle{fill:#1d4f86}
+.nw-ser path{stroke:#5bb8c9}
+.nw-golgi path{stroke:#e0a23f}
+.nw-ves circle{fill:#f4c96b;stroke:#c48a1e;stroke-width:1.5}
+.nw-mito ellipse{fill:#f2b27a;stroke:#b8631d;stroke-width:2.5}
+.nw-mito .nw-cris{fill:none;stroke:#b8631d;stroke-width:2;stroke-linejoin:round}
+.nw-lyso circle{fill:#e2738d;stroke:#a83a55;stroke-width:2}
+.nw-o:focus-visible :is(circle,ellipse,path){stroke:var(--accent)!important;stroke-width:5}
+.nw-o.on :is(circle,ellipse,path):not(.nw-hit),.nw-o.ok :is(circle,ellipse,path):not(.nw-hit){filter:drop-shadow(0 0 5px var(--accent))}
+.nw-o.ok :is(circle,ellipse):not(.nw-hit){stroke:#21a366!important}
+.nw-o.bad :is(circle,ellipse,path):not(.nw-hit){stroke:#d9483b!important}
+.nw-cell:has(.nw-o.on) .nw-o:not(.on):not(.nw-cyto):not(.nw-mem){opacity:.45}
+
+/* Cube */
+.nw-ov{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:16px;align-items:center;margin-top:14px}
+.nw-ov svg{display:block;width:100%;border-radius:14px;background:var(--surface-raised)}
+.nw-cube-f{fill:color-mix(in srgb,#1f9a6a 45%,var(--surface));stroke:#1f9a6a;stroke-width:2}
+.nw-cube-t{fill:color-mix(in srgb,#1f9a6a 25%,var(--surface));stroke:#1f9a6a;stroke-width:2}
+.nw-cube-s{fill:color-mix(in srgb,#1f9a6a 65%,var(--surface));stroke:#1f9a6a;stroke-width:2}
+.nw-ov-num{display:grid;gap:4px;font-size:14.5px;line-height:1.5}
+.nw-ov-num p{margin:6px 0 0;color:var(--muted)}
+.nw-ratio{font-size:16px;margin-top:4px}
+.nw-bar{height:10px;border-radius:6px;background:var(--surface-raised);overflow:hidden}
+.nw-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#1f9a6a,#c9d84a);transition:width .25s}
+@media (max-width:560px){.nw-ov{grid-template-columns:1fr}.nw-ov svg{max-width:220px}}
+
+/* Carbon */
+.nw-mol{display:block;width:100%;max-width:420px;margin:6px auto 0;border-radius:14px;background:var(--surface-raised)}
+.nw-bond{fill:none;stroke:var(--text);stroke-width:3;stroke-linecap:round}
+.nw-c circle{fill:#3a3f4a;stroke:#3a3f4a}
+.nw-c text{fill:#fff;font:700 16px 'DM Sans',system-ui,sans-serif;text-anchor:middle}
+.nw-h circle{fill:var(--surface);stroke:var(--text);stroke-width:2}
+.nw-h text{fill:var(--text);font:700 13px 'DM Sans',system-ui,sans-serif;text-anchor:middle}

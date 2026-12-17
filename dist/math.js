@@ -171,7 +171,7 @@
     let activePart = null;
     try { activePart = course.parts?.find(x => x.id === localStorage.getItem(PART_KEY)) || null; } catch {}
     const activeIds = () => activePart ? activePart.topics : focusOn ? course.focus.topics : E.TOPIC_IDS;
-    const partSwitch = page => course.parts ? `<div class="m-parts" role="group" aria-label="Teil wählen">${[{ id: '', label: 'Beides' }, ...course.parts].map(x => `<button type="button" data-action="m-part" data-pick="${x.id}" data-page="${page}" aria-pressed="${(activePart?.id || '') === x.id}">${esc(x.label)}</button>`).join('')}</div>` : '';
+    const partSwitch = page => course.parts ? `<div class="m-parts" role="group" aria-label="Teil wählen">${[{ id: '', label: course.allLabel || 'Beides' }, ...course.parts].map(x => `<button type="button" data-action="m-part" data-pick="${x.id}" data-page="${page}" aria-pressed="${(activePart?.id || '') === x.id}">${esc(x.label)}</button>`).join('')}</div>` : '';
 
     function heroArt() {
       const f = x => 0.55 * Math.sin(x * 1.25) * 34 + 62 - x * 5, d = x => 0.55 * 1.25 * Math.cos(x * 1.25) * 34 - 5, X = x => 8 + x * 38;
